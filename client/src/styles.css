@@ -1174,6 +1174,9 @@ input::placeholder {
 
 .tool-note { margin: var(--space-4); font-size: 11px; color: var(--muted); line-height: 1.5; }
 
+.tool-install { margin: 0 var(--space-4) var(--space-4); font-size: 10.5px; color: var(--muted-soft); line-height: 1.45; }
+.tool-install code { color: var(--ink-soft); font-family: var(--font-mono); background: var(--muted-soft); padding: 1px 4px; border-radius: 3px; font-size: 10px; }
+
 /* Scan summary removed — replaced by verdict */
 
 /* ------------------------------------------------------------------ */

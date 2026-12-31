@@ -46,7 +46,7 @@ const SKIP_DIRS = new Set([
 
 function usage() {
   return [
-    'Usage: npm run bench -- <target-id-or-dir> [--no-llm]',
+    'Usage: npm run bench -- <target-id-or-dir>',
     '       npm run bench -- list',
     '       node benchmarks/run.js --list',
     '',
@@ -55,8 +55,9 @@ function usage() {
     'GitHub targets are cloned by the normal pipeline.',
     '',
     'Deterministic smoke test without Ollama:',
-    '  WALNUT_BENCH_NO_LLM=1 npm run bench -- <target>',
-    '  (or: node benchmarks/run.js <target> --no-llm)',
+    '  WALNUT_BENCH_NO_LLM=1 npm run bench -- <target>   (recommended with npm)',
+    '  node benchmarks/run.js <target> --llm-off          (direct node invocation)',
+    '  npm runs --no-* flags as config and strips them, so use the env var above.',
   ].join('\n');
 }
 
@@ -182,7 +183,7 @@ async function main() {
   const loaded = await loadTarget(targetDir);
   const { target, entries, expectedDoc, lineTolerance } = loaded;
 
-  if (flags.has('--no-llm') || process.env.WALNUT_BENCH_NO_LLM === '1') {
+  if (flags.has('--no-llm') || flags.has('--llm-off') || process.env.WALNUT_BENCH_NO_LLM === '1') {
     // Force llmStatus() to fail fast without changing any core code; the pipeline
     // records the LLM as unavailable and continues with deterministic stages.
     process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:9';

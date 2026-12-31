@@ -22,6 +22,12 @@ const TABS = [
 
 const SCANNER_LABELS = { semgrep: 'Semgrep', gitleaks: 'Gitleaks', osv: 'osv-scanner' };
 
+const SCANNER_INSTALL = {
+  semgrep: 'pipx install semgrep  (or: python -m pip install --user semgrep)',
+  gitleaks: 'Download the gitleaks binary from github.com/gitleaks/gitleaks and add it to PATH',
+  osv: 'go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest  (or download the v2 binary)',
+};
+
 function MetaRow({ label, value }) {
   return (
     <div className="meta-row">
@@ -34,18 +40,34 @@ function MetaRow({ label, value }) {
 function ScannerRow({ name, info }) {
   const status = info?.status ?? 'not run';
   const available = status === 'ok';
+  const unavailable = status === 'unavailable';
   return (
     <div className="tool-row">
       <span
-        className={`tool-dot ${available ? 'tool-dot-ok' : status === 'unavailable' ? 'tool-dot-skip' : 'tool-dot-warn'}`}
+        className={`tool-dot ${available ? 'tool-dot-ok' : unavailable ? 'tool-dot-skip' : 'tool-dot-warn'}`}
         aria-hidden="true"
       />
       <span className="tool-name">{SCANNER_LABELS[name] ?? name}</span>
       <span className="tool-status">
-        {available ? `${info.findings ?? 0} signal${info.findings === 1 ? '' : 's'}` : status === 'unavailable' ? 'not installed' : status}
+        {available
+          ? `${info.findings ?? 0} signal${info.findings === 1 ? '' : 's'}`
+          : unavailable
+            ? 'not installed'
+            : status}
       </span>
       {info?.version ? <code className="tool-version">{String(info.version).split('\n')[0].slice(0, 24)}</code> : null}
     </div>
+  );
+}
+
+function InstallHint({ name }) {
+  const install = SCANNER_INSTALL[name];
+  if (!install) return null;
+  return (
+    <p className="tool-install">
+      <span aria-hidden="true">↳</span>
+      Install: <code>{install}</code>
+    </p>
   );
 }
 
@@ -128,8 +150,11 @@ function OverviewPanel({ scan }) {
           </div>
           <div className="tool-list-inner">
             <ScannerRow name="semgrep" info={scan.scanners?.semgrep} />
+            {scan.scanners?.semgrep?.status === 'unavailable' && <InstallHint name="semgrep" />}
             <ScannerRow name="gitleaks" info={scan.scanners?.gitleaks} />
+            {scan.scanners?.gitleaks?.status === 'unavailable' && <InstallHint name="gitleaks" />}
             <ScannerRow name="osv" info={scan.scanners?.osv} />
+            {scan.scanners?.osv?.status === 'unavailable' && <InstallHint name="osv" />}
             <div className="tool-row">
               <span
                 className={`tool-dot ${scan.llm?.available ? 'tool-dot-ok' : 'tool-dot-skip'}`}
@@ -141,6 +166,11 @@ function OverviewPanel({ scan }) {
             </div>
           </div>
           {scan.llm?.reason ? <p className="tool-note">{scan.llm.reason}</p> : null}
+          <p className="tool-note">
+            Git-history secret scanning (gitleaks) is opt-in: set{' '}
+            <code>GITLEAKS_GIT_HISTORY=1</code> before starting the server. It does a separate
+            full-history clone and respects the same repo size limit.
+          </p>
         </section>
       </div>
     </div>

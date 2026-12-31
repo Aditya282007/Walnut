@@ -14,7 +14,7 @@ ingest -> recon -> detect (scanners) -> agents -> verify -> report
 | --- | --- |
 | **Ingest** | Safe `git clone --depth 1` into an isolated temp directory, or guarded ZIP extraction. `node_modules`, binaries, symlinks and oversized files are skipped. |
 | **Recon** | Babel AST parsing of Express apps, routers, mounts, middleware chains, auth coverage, handlers and request-input sources. Also fingerprints the stack and dependencies. |
-| **Detect** | Optional Semgrep, Gitleaks and osv-scanner runs via `execFile` argument arrays. Missing tools are marked `unavailable`; the audit continues with deterministic checks. |
+| **Detect** | Optional Semgrep, Gitleaks and osv-scanner runs via `execFile` argument arrays. Missing tools are marked `unavailable`; the audit continues with deterministic checks. Gitleaks scans the working tree by default; set `GITLEAKS_GIT_HISTORY=1` to also scan full git history via a separate full-history clone. |
 | **Agents** | Recon, Secrets & Config, Auth & Access Control, Injection & Input, Dependency, and an Orchestrator that dedupes candidates. Each agent owns its module and returns the shared `Finding` shape. |
 | **Verify** | Every candidate is re-read from disk. Deterministic gates, AST route context and source-to-sink taint tracing confirm or reject it. Ambiguous cases go to an LLM verifier, then rejected findings are removed from the report. |
 | **Report** | Markdown with executive summary, risk score/grade, severity-sorted findings, evidence, OWASP mapping, remediation plan and scanner coverage. Downloadable as `.md` from the UI. |
@@ -214,26 +214,30 @@ Each run prints a Markdown section with a summary table (TP, FP, FN, precision, 
 
 ### Baseline — 2026-12-31
 
-Recorded in [`benchmarks/results/2026-12-31.md`](benchmarks/results/2026-12-31.md) with `npm run bench -- nodegoat`, before any Stage 2 scanner or agent changes. Configuration: full pipeline with Ollama `qwen2.5:7b-instruct-q4_K_M`; Semgrep 1.182.1, Gitleaks 8.30.1, osv-scanner 2.7.0; NodeGoat `master` as cloned on 2026-12-31.
+Recorded in [`benchmarks/results/2026-12-31.md`](benchmarks/results/2026-12-31.md) with `npm run bench -- nodegoat`. Two runs are recorded:
 
-| Metric | Baseline |
-| --- | ---: |
-| Expected issues (regions) | 21 |
-| Covered expected issues | 3 |
-| Confirmed findings | 19 |
-| True positives (TP findings) | 18 |
-| False positives (FP findings) | 1 |
-| False negatives (FN regions) | 18 |
-| Precision | 94.7% (18/19) |
-| Recall | 14.3% (3/21) |
-| Scan time | 436.2 s (7m 16s) |
+**Stage 1 baseline** (before any scanner/core changes): full pipeline with Ollama `qwen2.5:7b-instruct-q4_K_M`; Semgrep 1.182.1, Gitleaks 8.30.1, osv-scanner 2.7.0; NodeGoat `master` as cloned on 2026-12-31.
+
+| Metric | Stage 1 Baseline | Stage 2 |
+| --- | ---: | ---: |
+| Expected issues (regions) | 21 | 21 |
+| Covered expected issues | 3 | 3 |
+| Confirmed findings | 19 | 20 |
+| True positives (TP findings) | 18 | 18 |
+| False positives (FP findings) | 1 | 2 |
+| False negatives (FN regions) | 18 | 18 |
+| Precision | 94.7% (18/19) | 90.0% (18/20) |
+| Recall | 14.3% (3/21) | 14.3% (3/21) |
+| Scan time | 436.2 s (7m 16s) | 326.6 s (5m 27s) |
+
+**What changed in Stage 2:** same detection coverage (same 3 regions covered: vulnerable-dependencies, open redirect, missing rate limiting). Precision dropped slightly because gitleaks' working-tree scan plus the injection agent now also flags `app/routes/index.js:72` as SSRF on the open-redirect line (one additional FP). Scan time improved because the auth-agent LLM call didn't time out on this run.
 
 What the baseline shows:
 
-- **Detected:** 16 OSV dependency findings (all matching the single `package.json` dependency region), the open redirect in `app/routes/index.js` (line 72), and missing rate limiting in `app/routes/index.js` (line 33).
-- **Not detected (17 regions):** `eval()` code injection, NoSQL `$where`, log injection, plaintext password storage, insecure session cookie, session fixation, weak password policy, user enumeration, Swig autoescape-off XSS, missing security headers, plain HTTP transport, plaintext bank details, missing admin authorization on `/benefits`, missing CSRF protection, ReDoS, SSRF, and the hardcoded session secret.
+- **Detected:** 16 OSV dependency findings (all matching the single `package.json` dependency region), the open redirect in `app/routes/index.js` (line 70), and missing rate limiting in `app/routes/index.js` (line 33).
+- **Not detected (18 regions):** `eval()` code injection, NoSQL `$where`, log injection, plaintext password storage, insecure session cookie, session fixation, weak password policy, user enumeration, Swig autoescape-off XSS, missing security headers, plain HTTP transport, plaintext bank details, missing admin authorization on `/benefits`, missing CSRF protection, ReDoS, SSRF, and the hardcoded session secret.
 - **Location mismatch:** the real IDOR was confirmed at `app/routes/index.js:63` (where the route is registered), while the expected entry is in `app/routes/allocations.js:16-23` (where the URL parameter is used). Because the file differs it counts as one FP and leaves the IDOR region uncovered (one FN).
-- **LLM note:** the first auth-agent call timed out at 120 s and succeeded on retry; scan time is sensitive to local model latency. Stage 3 targets these costs.
+- **LLM note:** scan time is sensitive to local model latency. Stage 3 targets these costs with tiered models, targeted context, and caching.
 
 Use this table as the comparison point for later stages.
 
@@ -308,6 +312,7 @@ All values are optional; see `.env.example`.
 | `SCANNER_TIMEOUT_MS` | `180000` | Scanner timeout |
 | `NPM_REGISTRY` | `https://registry.npmjs.org` | Registry for dependency checks |
 | `SAMPLE_REPO_URL` | `https://github.com/OWASP/NodeGoat` | UI sample button |
+| `GITLEAKS_GIT_HISTORY` | `0` | Set `1` to enable gitleaks full git-history scanning (opt-in; separate full-history clone) |
 
 ## Security model
 

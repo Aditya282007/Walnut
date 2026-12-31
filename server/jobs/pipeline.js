@@ -174,6 +174,7 @@ export async function runPipeline(scanId, { source, buffer }) {
     const detection = await runScanners(repository.dir, {
       index: repository.index,
       signal: controller.signal,
+      source: context.source,
       onProgress: (event) => progress({ agent: event.name === 'osv' ? 'osv-scanner' : event.name, status: event.status, message: event.message, counts: event.counts }),
     });
     context.scannerFindings = detection.findings;

@@ -20,7 +20,7 @@ export async function scannerHealth({ force = false } = {}) {
  * Run all installed scanners. A missing binary is recorded as "unavailable"
  * and never fails the audit.
  */
-export async function runScanners(repoDir, { index, signal, onProgress = () => {} }) {
+export async function runScanners(repoDir, { index, signal, source, onProgress = () => {} }) {
   const results = { semgrep: null, gitleaks: null, osv: null };
   const findings = [];
   const scanners = {};
@@ -55,7 +55,7 @@ export async function runScanners(repoDir, { index, signal, onProgress = () => {
   };
 
   await run('semgrep', 'Semgrep', () => runSemgrep(repoDir, { index, signal }));
-  await run('gitleaks', 'Gitleaks', () => runGitleaks(repoDir, { index, signal }));
+  await run('gitleaks', 'Gitleaks', () => runGitleaks(repoDir, { index, signal, source, gitHistory: config.scanners.gitHistory }));
   await run('osv', 'osv-scanner', () => runOsv(repoDir, { index, signal }));
 
   return { findings, scanners, results };

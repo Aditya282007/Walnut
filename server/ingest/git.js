@@ -55,20 +55,25 @@ async function dirSize(dir) {
  *  - Repo size limit enforced after clone
  *  - Isolated temp dir, always cleaned up
  */
-export async function cloneRepository(url, { signal, branch } = {}) {
+export async function cloneRepository(url, { signal, branch, depth = '1' } = {}) {
   const { url: safeUrl, branch: normalizedBranch } = normalizeGitHubUrl(url);
   const effectiveBranch = branch ?? normalizedBranch;
   const dir = await makeTempDir('walnut-clone-');
 
   const args = [
     'clone',
-    '--depth',
-    '1',
+  ];
+
+  if (depth !== undefined && depth !== null) {
+    args.push('--depth', String(depth));
+  }
+
+  args.push(
     '--single-branch',
     '--no-tags',
     '--no-recurse-submodules',
     '--quiet',
-  ];
+  );
 
   if (effectiveBranch) {
     args.push('--branch', effectiveBranch);

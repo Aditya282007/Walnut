@@ -48,6 +48,10 @@ export const config = {
     semgrepConfig: process.env.SEMGREP_CONFIG || null,
     timeoutMs: int('SCANNER_TIMEOUT_MS', 180_000),
     npmRegistry: (process.env.NPM_REGISTRY ?? 'https://registry.npmjs.org').replace(/\/+$/, ''),
+    // Opt-in: gitleaks git-history scan uses a separate full-history clone.
+    // Disabled by default because full clones are larger and slower than the
+    // standard shallow clone used by the rest of the pipeline.
+    gitHistory: process.env.GITLEAKS_GIT_HISTORY === '1',
   },
 
   enableFixer: process.env.ENABLE_FIXER === '1',
