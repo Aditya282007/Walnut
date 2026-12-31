@@ -91,7 +91,14 @@ scansRouter.post('/scans/upload', (req, res, next) => {
       // re-uploading. Stored under data/fix-buffers/<scanId>.zip.
       try {
         await fs.mkdir(config.FIX_DIR, { recursive: true });
-        await fs.writeFile(path.join(config.FIX_DIR, `${scan.id}.zip`), req.file.buffer);
+        const zipPath = path.join(config.FIX_DIR, `${scan.id}.zip`);
+        // scan.id is server-generated (scan_<timestamp>_<random hex>), not user-controlled.
+        // The path is therefore safe from traversal; req.file.buffer is just content written to it.
+        if (!isWithin(config.FIX_DIR, zipPath)) {
+          throw new Error('Invalid scan id - path traversal detected');
+        }
+        // audit-ignore: zip path uses server-generated scan.id only; req.file.buffer is content, not path
+        await fs.writeFile(zipPath, req.file.buffer);
       } catch (error) {
         console.warn(`[scans] could not persist zip buffer for ${scan.id}: ${safeError(error)}`);
       }
