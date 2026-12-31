@@ -20,7 +20,13 @@ const TABS = [
   { key: 'report', label: 'Report' },
 ];
 
-const SCANNER_LABELS = { semgrep: 'Semgrep', gitleaks: 'Gitleaks', osv: 'osv-scanner' };
+const SCANNER_LABELS = {
+  semgrep: 'Semgrep',
+  'semgrep:bundled': 'Semgrep (bundled rules)',
+  'semgrep:vibe-code': 'Semgrep (vibe-code rules)',
+  gitleaks: 'Gitleaks',
+  osv: 'osv-scanner',
+};
 
 const SCANNER_INSTALL = {
   semgrep: 'pipx install semgrep  (or: python -m pip install --user semgrep)',
@@ -214,6 +220,14 @@ function OverviewPanel({ scan }) {
           <div className="tool-list-inner">
             <ScannerRow name="semgrep" info={scan.scanners?.semgrep} />
             {scan.scanners?.semgrep?.status === 'unavailable' && <InstallHint name="semgrep" />}
+            {scan.scanners?.['semgrep:vibe-code'] && (
+              <>
+                <ScannerRow name="semgrep:vibe-code" info={scan.scanners['semgrep:vibe-code']} />
+                {scan.scanners['semgrep:vibe-code'].status === 'unavailable' && (
+                  <InstallHint name="semgrep" />
+                )}
+              </>
+            )}
             <ScannerRow name="gitleaks" info={scan.scanners?.gitleaks} />
             {scan.scanners?.gitleaks?.status === 'unavailable' && <InstallHint name="gitleaks" />}
             <ScannerRow name="osv" info={scan.scanners?.osv} />

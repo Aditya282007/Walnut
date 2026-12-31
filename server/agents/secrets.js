@@ -386,7 +386,54 @@ export async function run(context) {
       );
     }
 
-    // Debug / TLS
+    // Frontend secrets: VITE_ / NEXT_PUBLIC_ variables holding real secrets.
+    // These variables are inlined into the client bundle and visible to anyone.
+    const frontendEnvRe = /(?:import\.meta\.env\.(VITE_[A-Z_]+)|process\.env\.(VITE_[A-Z_]+)|(?:^|[^=])([A-Z_]*VITE_[A-Z_]*|[A-Z_]*NEXT_PUBLIC_[A-Z_]*)\s*[:=])/i;
+    const secretValueRe = /(sk_|pk_live|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|xoxb-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN|["']?(?:secret|token|api[_-]?key|password)["']?\s*[:=])/i;
+    const secretNameRe = /(?:SECRET|TOKEN|API[_-]?KEY|PRIVATE_KEY|PASSWORD)/i;
+    // Only frontend component files (.jsx/.tsx) can expose secrets to the client bundle.
+    const frontendFileRe = /\.(?:jsx|tsx)$/i;
+    for (const file of sourceFiles(index)) {
+      if (!frontendFileRe.test(file.path)) continue;
+      const content = await index.read(file.path, { maxBytes: 300_000 });
+      if (!content) continue;
+      const masked = maskComments(content);
+      const lines = masked.split(/\r?\n/);
+      for (let position = 0; position < lines.length; position += 1) {
+        const line = lines[position];
+        if (!frontendEnvRe.test(line)) continue;
+        // Skip obvious placeholders.
+        const trimmed = line.trim();
+        if (/^(?:changeme|your|example|placeholder|dummy|xxx+|<[^>]+>|\$\{[^}]*\})$/i.test(trimmed)) continue;
+        // Skip lines where the assigned value is obviously a placeholder.
+        if (/=.*['"](?:changeme|your|example|placeholder|dummy|xxx+|test[_-]?key|fake[_-]?key|sample)[^"']*['"]/i.test(trimmed)) continue;
+        // Flag when the variable name itself suggests a secret, or when a
+        // secret-like value is assigned.
+        if (!secretNameRe.test(line) && !secretValueRe.test(line)) continue;
+        const lineStart = position + 1;
+        pushUnique(
+          configFindings,
+          finalizeFinding(
+            {
+              cwe: 'CWE-798',
+              owasp: 'A07:2021',
+              severity: 'high',
+              confidence: 0.85,
+              file: file.path,
+              lineStart,
+              lineEnd: lineStart,
+              title: 'Frontend secret exposed in client bundle',
+              evidence: linesAt(content, lineStart, 1),
+              explanation:
+                'A VITE_ or NEXT_PUBLIC_ variable holds a secret (API key, token, private key). These variables are inlined into the browser bundle and are visible to anyone who loads the page.',
+              exploitScenario:
+                'An attacker views the page source or bundle and extracts the secret, then uses it to call the associated service with the application’s privileges.',
+            },
+            { source: 'secrets-agent' },
+          ),
+        );
+      }
+    }
     const stackRe = /(?:res\.(?:send|json|status\([^)]*\)\.send)\s*\([^;]{0,200}(?:err|error)\.stack|stack\s*:\s*(?:err|error)\.stack)/i;
     const stackMatch = stackRe.exec(masked);
     if (stackMatch && isCodeAt(stackMatch.index)) {

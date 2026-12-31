@@ -1,0 +1,13 @@
+{
+  "id": "vibe-code-app",
+  "name": "Walnut fixture: vibe-code-app",
+  "primary": false,
+  "optional": false,
+  "slow": false,
+  "source": {
+    "type": "local",
+    "path": "server/test/fixtures/vibe-code-app"
+  },
+  "expected": "expected.json",
+  "lineTolerance": 3
+}

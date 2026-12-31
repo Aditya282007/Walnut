@@ -264,7 +264,42 @@ export async function run(context) {
     }
   }
 
-  // 7. LLM reasoning over the route map and handlers.
+  // 6.5. Client-side-only auth: auth decisions made entirely in frontend code.
+  const clientAuthRe = /(?:if\s*\(|&&\s*|\|\|\s*)(?:user|currentUser|session|auth)\.(?:isAdmin|isAuthenticated|authenticated|role)\b/;
+  const adminRoleRe = /(?:isAdmin|role)\s*(?:===?|:=)\s*["']admin["']/;
+  const clientRoleAssignRe = /(?:const|let|var)\s+\w+\s*=\s*(?:user|currentUser|session|auth)\.(?:role|isAdmin|isAuthenticated)\b/;
+  for (const file of index.files) {
+    if (!/\.(?:jsx|tsx)$/i.test(file.path)) continue;
+    if (/node_modules|\.next|dist|build/.test(file.path)) continue;
+    const content = await index.read(file.path, { maxBytes: 300_000 });
+    if (!content) continue;
+    const lines = content.split(/\r?\n/);
+    for (let position = 0; position < lines.length; position += 1) {
+      const line = lines[position];
+      if (!clientAuthRe.test(line) && !adminRoleRe.test(line) && !clientRoleAssignRe.test(line)) continue;
+      const lineStart = position + 1;
+      add(
+        finalizeFinding(
+          {
+            cwe: 'CWE-285',
+            owasp: 'A01:2021',
+            severity: 'high',
+            confidence: 0.78,
+            file: file.path,
+            lineStart,
+            lineEnd: lineStart,
+            title: 'Client-side-only authentication decision',
+            evidence: line.trim().slice(0, 200),
+            explanation:
+              'Authentication/authorization is decided purely in frontend code (e.g., checking user.isAdmin in React). A user can bypass this by modifying browser state; enforce auth on the server.',
+            exploitScenario:
+              'An attacker modifies the frontend state or sends a crafted request to the backend, bypassing the client-side admin check and accessing admin functions.',
+          },
+          { source: 'auth-agent' },
+        ),
+      );
+    }
+  }
   const routeFiles = [...new Set(routes.filter((route) => !route.auth && route.sensitive).map((route) => route.file))].slice(0, 5);
   const handlerFiles = [...new Set(routes.filter((route) => route.handlerFile && /:(?:id|userId)/.test(route.fullPath)).map((route) => route.handlerFile))].slice(0, 3);
   const bundle = await buildFileBundle(index, [...routeFiles, ...handlerFiles], { maxFiles: 7, maxChars: 12_000 });

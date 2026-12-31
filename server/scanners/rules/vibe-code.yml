@@ -1,0 +1,179 @@
+rules:
+  # ---------------------------------------------------------------------------
+  # Frontend secrets: VITE_ / NEXT_PUBLIC_ variables holding real secrets
+  # ---------------------------------------------------------------------------
+  - id: walnut.vibecode.frontend-secret-vite
+    languages: [javascript, typescript]
+    message: A VITE_ environment variable holds a secret key/token. VITE_ variables are inlined into the client bundle and are visible to anyone who loads the page.
+    severity: ERROR
+    metadata:
+      cwe: ["CWE-798: Use of Hard-coded Credentials"]
+      owasp: ["A07:2021 - Identification and Authentication Failures"]
+    pattern-regex: '(?i)(VITE_[A-Z_]*\s*[:=]\s*["\']?(sk_|pk_live|AKIA|ghp_|xoxb-|AIza|-----BEGIN|secret|token|key|password))'
+
+  - id: walnut.vibecode.frontend-secret-next-public
+    languages: [javascript, typescript]
+    message: A NEXT_PUBLIC_ variable holds a secret key/token. NEXT_PUBLIC_ variables are inlined into the browser bundle and are visible to anyone who loads the page.
+    severity: ERROR
+    metadata:
+      cwe: ["CWE-798: Use of Hard-coded Credentials"]
+      owasp: ["A07:2021 - Identification and Authentication Failures"]
+    pattern-regex: '(?i)(NEXT_PUBLIC_[A-Z_]*\s*[:=]\s*["\']?(sk_|pk_live|AKIA|ghp_|xoxb-|AIza|-----BEGIN|secret|token|key|password))'
+
+  # ---------------------------------------------------------------------------
+  # Client-side-only auth: authentication decisions made entirely in React/JSX
+  # ---------------------------------------------------------------------------
+  - id: walnut.vibecode.client-side-auth
+    languages: [javascript, typescript, jsx, tsx]
+    message: Client-side code makes an authentication or authorization decision based only on frontend state. A user can bypass this by modifying the browser state; enforce auth on the server.
+    severity: ERROR
+    metadata:
+      cwe: ["CWE-285: Improper Authorization"]
+      owasp: ["A01:2021 - Broken Access Control"]
+    pattern-regex: '(?i)(user|currentUser|session|auth)\.(isAdmin|isAuthenticated|authenticated|role)'
+
+  # ---------------------------------------------------------------------------
+  # Weak JWT: alg none, hardcoded secret
+  # ---------------------------------------------------------------------------
+  - id: walnut.vibecode.jwt-none-alg
+    languages: [javascript, typescript]
+    message: JWT verification accepts the "none" algorithm. Any token with alg=none is accepted without signature verification.
+    severity: CRITICAL
+    metadata:
+      cwe: ["CWE-347: Improper Verification of Cryptographic Signature"]
+      owasp: ["A02:2021 - Cryptographic Failures"]
+    pattern-regex: '(?i)(algorithms?\s*:\s*\[\s*["'\'']none["'\'']\s*\])'
+
+  - id: walnut.vibecode.jwt-hardcoded-secret
+    languages: [javascript, typescript]
+    message: JWT sign/verify uses a hardcoded secret literal. If the source leaks, all tokens can be forged.
+    severity: HIGH
+    metadata:
+      cwe: ["CWE-798: Use of Hard-coded Credentials"]
+      owasp: ["A02:2021 - Cryptographic Failures"]
+    pattern-regex: '(?i)jwt\.(sign|verify)\s*\([^)]{0,400},["\'][A-Za-z0-9_!@#$%^&*()]{6,}["\']'
+
+  # ---------------------------------------------------------------------------
+  # Supabase misconfigurations
+  # ---------------------------------------------------------------------------
+  - id: walnut.vibecode.supabase-anon-key-hardcoded
+    languages: [javascript, typescript]
+    message: Supabase anon key is hardcoded. The anon key visible in client code means RLS must protect all data.
+    severity: HIGH
+    metadata:
+      cwe: ["CWE-798: Use of Hard-coded Credentials"]
+      owasp: ["A07:2021 - Identification and Authentication Failures"]
+    pattern-regex: '(?i)(supabase.*anon.*key|createClient\(["\'][^"\']*["\'],\s*["\'][A-Za-z0-9_-]{20,}["\'])'
+
+  - id: walnut.vibecode.supabase-missing-rls
+    languages: [javascript, typescript]
+    message: Supabase query runs without Row Level Security. Data may be accessible to any authenticated or unauthenticated user.
+    severity: HIGH
+    metadata:
+      cwe: ["CWE-285: Improper Authorization"]
+      owasp: ["A01:2021 - Broken Access Control"]
+    patterns:
+      - pattern-either:
+          - pattern: supabase.from($TABLE).select($ARGS)
+          - pattern: supabase.from($TABLE).insert($ARGS)
+          - pattern: supabase.from($TABLE).update($ARGS)
+          - pattern: supabase.from($TABLE).delete($ARGS)
+
+  # ---------------------------------------------------------------------------
+  # Firebase misconfigurations
+  # ---------------------------------------------------------------------------
+  - id: walnut.vibecode.firebase-open-rules
+    languages: [javascript, typescript]
+    message: Firebase Realtime Database/Firestore rules allow read/write to all. Data is publicly accessible.
+    severity: HIGH
+    metadata:
+      cwe: ["CWE-285: Improper Authorization"]
+      owasp: ["A01:2021 - Broken Access Control"]
+    pattern-regex: '(?i)(\.read\s*:\s*true|\.write\s*:\s*true|allow\s+read.*:\s*true|allow\s+write.*:\s*true)'
+
+  # ---------------------------------------------------------------------------
+  # Eval / child_process with user input
+  # ---------------------------------------------------------------------------
+  - id: walnut.vibecode.eval-user-input
+    languages: [javascript, typescript]
+    message: eval() or new Function() receives user-controlled data. Remote code execution.
+    severity: CRITICAL
+    metadata:
+      cwe: ["CWE-94: Code Injection"]
+      owasp: ["A03:2021 - Injection"]
+    pattern-regex: '(?i)(eval|new Function|Function)\s*\(\s*(req\.(body|query|params)|request\.(body|query|params))'
+
+  - id: walnut.vibecode.child-process-user-input
+    languages: [javascript, typescript]
+    message: child_process exec/spawn receives user-controlled data. OS command injection.
+    severity: CRITICAL
+    metadata:
+      cwe: ["CWE-78: OS Command Injection"]
+      owasp: ["A03:2021 - Injection"]
+    pattern-regex: '(?i)(exec|execSync|spawn)\s*\(\s*(req\.(body|query|params)|request\.(body|query|params))'
+
+  # ---------------------------------------------------------------------------
+  # Insecure cookie flags
+  # ---------------------------------------------------------------------------
+  - id: walnut.vibecode.insecure-cookie
+    languages: [javascript, typescript]
+    message: Session cookie is set without HttpOnly and/or Secure flags. Cookies are exposed to XSS or sent over plain HTTP.
+    severity: HIGH
+    metadata:
+      cwe: ["CWE-1004: Sensitive Cookie in Implicit Request"]
+      owasp: ["A07:2021 - Identification and Authentication Failures"]
+    patterns:
+      - pattern-either:
+          - pattern: res.cookie($NAME, $VAL, { httpOnly: false, $REST })
+          - pattern: res.cookie($NAME, $VAL, { secure: false, $REST })
+          - pattern: app.use(session({ cookie: { httpOnly: false, $REST } }))
+          - pattern: app.use(session({ cookie: { secure: false, $REST } }))
+
+  # ---------------------------------------------------------------------------
+  # Mass assignment
+  # ---------------------------------------------------------------------------
+  - id: walnut.vibecode.mass-assignment
+    languages: [javascript, typescript]
+    message: Request body is mass-assigned into a model. Attackers can set privilege fields (role, isAdmin) via the request.
+    severity: HIGH
+    metadata:
+      cwe: ["CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes"]
+      owasp: ["A01:2021 - Broken Access Control"]
+    patterns:
+      - pattern-either:
+          - pattern: $MODEL.create($REQ.body)
+          - pattern: $MODEL.findOneAndUpdate($REQ.params.$ID, $REQ.body)
+          - pattern: Object.assign($MODEL, $REQ.body)
+
+  # ---------------------------------------------------------------------------
+  # NoSQL $where with request data
+  # ---------------------------------------------------------------------------
+  - id: walnut.vibecode.nosql-where-request
+    languages: [javascript, typescript]
+    message: MongoDB $where uses request data. Server-side JavaScript execution on the database.
+    severity: ERROR
+    metadata:
+      cwe: ["CWE-943: Improper Neutralization of Special Elements in Data Query Logic"]
+      owasp: ["A03:2021 - Injection"]
+    pattern-regex: '\$where\s*:\s*[^,}]*req\.'
+
+  # ---------------------------------------------------------------------------
+  # Open admin / registration endpoints
+  # ---------------------------------------------------------------------------
+  - id: walnut.vibecode.open-admin-route
+    languages: [javascript, typescript]
+    message: An admin route is registered without authentication middleware. Anyone can access admin functions.
+    severity: CRITICAL
+    metadata:
+      cwe: ["CWE-306: Missing Authentication for Critical Function"]
+      owasp: ["A01:2021 - Broken Access Control"]
+    pattern-regex: '(?i)(app|router)\.(get|post|put|delete|patch)\s*\(\s*["\']/admin[^"\']*["\']'
+
+  - id: walnut.vibecode.registration-accepts-role
+    languages: [javascript, typescript]
+    message: Registration endpoint accepts role/isAdmin from request body. Attackers can self-register with elevated privileges.
+    severity: CRITICAL
+    metadata:
+      cwe: ["CWE-269: Improper Privilege Management"]
+      owasp: ["A01:2021 - Broken Access Control"]
+    pattern-regex: '(?i)(role|isAdmin|admin)\s*[:=]\s*req\.body'

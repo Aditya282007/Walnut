@@ -56,6 +56,12 @@ export async function runScanners(repoDir, { index, signal, source, onProgress =
   };
 
   await run('semgrep', 'Semgrep', () => runSemgrep(repoDir, { index, signal }));
+  // Merge semgrep sub-scanner results (bundled, vibe-code) into the scanners map.
+  if (results.semgrep?.scanners) {
+    for (const [subName, subInfo] of Object.entries(results.semgrep.scanners)) {
+      scanners[`semgrep:${subName}`] = subInfo;
+    }
+  }
   await run('gitleaks', 'Gitleaks', () => runGitleaks(repoDir, { index, signal, source, gitHistory: config.scanners.gitHistory }));
   await run('osv', 'osv-scanner', () => runOsv(repoDir, { index, signal }));
 

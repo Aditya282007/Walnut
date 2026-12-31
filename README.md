@@ -14,8 +14,8 @@ ingest -> recon -> detect (scanners) -> agents -> verify -> report
 | --- | --- |
 | **Ingest** | Safe `git clone --depth 1` into an isolated temp directory, or guarded ZIP extraction. `node_modules`, binaries, symlinks and oversized files are skipped. |
 | **Recon** | Babel AST parsing of Express apps, routers, mounts, middleware chains, auth coverage, handlers and request-input sources. Also fingerprints the stack and dependencies. |
-| **Detect** | Optional Semgrep, Gitleaks and osv-scanner runs via `execFile` argument arrays. Missing tools are marked `unavailable`; the audit continues with deterministic checks. Gitleaks scans the working tree by default; set `GITLEAKS_GIT_HISTORY=1` to also scan full git history via a separate full-history clone. |
-| **Agents** | Recon, Secrets & Config, Auth & Access Control, Injection & Input, Dependency, and an Orchestrator that dedupes candidates. Each agent owns its module and returns the shared `Finding` shape. |
+| **Detect** | Optional Semgrep, Gitleaks and osv-scanner runs via `execFile` argument arrays. Semgrep runs both bundled rules and the Walnut vibe-code rule pack (`server/scanners/rules/vibe-code.yml`) covering frontend secrets, client-side auth, weak JWT, Supabase/Firebase misconfigs, eval/exec with user input, insecure cookies, mass assignment, open admin routes and more. Missing tools are marked `unavailable`; the audit continues with deterministic checks. Gitleaks scans the working tree by default; set `GITLEAKS_GIT_HISTORY=1` to also scan full git history via a separate full-history clone. |
+| **Agents** | Recon, Secrets & Config, Auth & Access Control, Injection & Input, Dependency, and an Orchestrator that dedupes candidates. Each agent owns its module and returns the shared `Finding` shape. Deterministic AST checks cover frontend secrets (VITE_/NEXT_PUBLIC_), client-side-only auth decisions, hardcoded credentials, insecure cookies, JWT misconfigurations and more. |
 | **Verify** | Every candidate is re-read from disk. Deterministic gates, AST route context and source-to-sink taint tracing confirm or reject it. Ambiguous cases go to an LLM verifier, then rejected findings are removed from the report. |
 | **Report** | Markdown with executive summary, risk score/grade, severity-sorted findings, evidence, OWASP mapping, remediation plan and scanner coverage. Downloadable as `.md` from the UI. |
 
@@ -92,6 +92,26 @@ osv-scanner --version
 Both osv-scanner v1 and v2 argument styles are supported. Dependency resolution is best with a committed `package-lock.json`.
 
 When a tool is absent, its status is `unavailable` and the report says so. There is no attempt to install or execute repository code.
+
+### Vibe-code rule pack
+
+Semgrep runs a second ruleset from `server/scanners/rules/vibe-code.yml` that targets patterns common in AI-generated ("vibe-coded") applications:
+
+- **Frontend secrets** — `VITE_` / `NEXT_PUBLIC_` variables holding API keys, tokens or private keys (visible in the client bundle)
+- **Client-side-only auth** — authentication/authorization decisions made purely in React/JSX without server enforcement
+- **Weak JWT** — `alg: none`, hardcoded signing secrets, missing expiry
+- **Supabase** — hardcoded anon keys, queries without Row Level Security
+- **Firebase** — open read/write rules
+- **Eval / child_process** — user-controlled input reaching `eval()`, `new Function()`, `exec()`, `spawn()`
+- **Insecure cookies** — missing `HttpOnly` or `Secure` flags
+- **Mass assignment** — `Object.assign(req.body)` or `$MODEL.create(req.body)` allowing privilege field injection
+- **NoSQL `$where`** — request data interpolated into MongoDB `$where`
+- **Committed `.env`** — real environment files (not `.env.example`) in the repository
+- **Open admin / registration** — admin routes without auth, registration accepting `role`/`isAdmin` from request body
+
+The rule pack runs alongside the bundled Semgrep rules and its results are shown separately in the UI Tooling panel (`semgrep:vibe-code`).
+
+Dependency checking (via `dependency-agent`) also flags npm packages that do not exist on the registry (slopsquatting), typosquatted names, very new/low-adoption packages, and packages with install scripts.
 
 ## Run
 
@@ -185,6 +205,7 @@ Each target lives in `benchmarks/targets/<id>/` with `target.json` and `expected
 | `vulnerable-app` | `server/test/fixtures/vulnerable-app` | 18 | Local fixture covering most agent/scanner categories. |
 | `registration-app` | `server/test/fixtures/registration-app` | 2 | Local fixture for admin-router and IDOR regressions. |
 | `self` | This repository working tree | 0 | Local false-positive regression target; intentional fixture vulns are excluded by the pipeline's test-path gate. |
+| `vibe-code-app` | `server/test/fixtures/vibe-code-app` | 24 | Local fixture with one example of each Stage 4 vibe-code rule category. |
 
 GitHub targets go through the normal clone path. Local targets are read from disk, zipped in memory and scanned through the normal ZIP ingest path; no repository code is executed. Each run uses an isolated temporary `DATA_DIR` and cleans it up afterwards, so your `data/` scan history is not touched.
 
