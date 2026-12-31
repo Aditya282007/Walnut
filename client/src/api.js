@@ -167,3 +167,15 @@ export function confidencePercent(confidence) {
   if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(100, Math.round(value * 100)));
 }
+
+export function compareScans(fromId, toId) {
+  return api(`/api/scans/compare?from=${encodeURIComponent(fromId)}&to=${encodeURIComponent(toId)}`);
+}
+
+export function sarifUrl(scanId) {
+  return `/api/scans/${scanId}/sarif`;
+}
+
+export function pdfUrl(scanId) {
+  return `/api/scans/${scanId}/report.pdf`;
+}

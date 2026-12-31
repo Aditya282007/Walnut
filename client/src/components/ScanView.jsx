@@ -5,7 +5,9 @@ import {
   formatDate,
   formatElapsed,
   formatTime,
+  pdfUrl,
   repoUrl,
+  sarifUrl,
   shortRepoName,
 } from '../api.js';
 import { useScan } from '../useScan.js';
@@ -412,6 +414,16 @@ export default function ScanView({ scanId, onBack }) {
             {scan.reportAvailable ? (
               <a className="btn btn-primary btn-sm" href={`/api/scans/${scanId}/report.md`} download>
                 Download report
+              </a>
+            ) : null}
+            {scan.reportAvailable ? (
+              <a className="btn btn-secondary btn-sm" href={sarifUrl(scanId)} download>
+                Download SARIF
+              </a>
+            ) : null}
+            {scan.reportAvailable ? (
+              <a className="btn btn-secondary btn-sm" href={pdfUrl(scanId)} download>
+                Download PDF
               </a>
             ) : null}
             {!running && hasFixes ? (

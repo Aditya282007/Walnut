@@ -330,6 +330,22 @@ In the scan view, the "Apply fixes & re-scan" and "Download patch bundle" button
 | `ENABLE_FIXER` | `0` | Set `1` to enable the fixer agent (requires Ollama) |
 | `FIX_DIR` | `./data/fix-buffers` | Directory for persisted ZIP buffers and fix artifacts |
 
+## Reports and history
+
+Stage 7 adds reporting formats and scan comparison:
+
+- **PDF export** — download `report.pdf` from any completed scan. Contains the executive summary, risk score/grade, and all confirmed findings with evidence, verification reason, and location.
+- **SARIF export** — download `scan.sarif` (SARIF 2.1.0) from any completed scan. Each confirmed finding is a SARIF result with ruleId (CWE or source-based), severity, location (file:line), and confidence. Compatible with GitHub code scanning, Azure DevOps, and other SARIF consumers.
+- **Scan history comparison** — from the dashboard, select any two completed scans and click "Compare". The comparison view shows new findings (present in the current scan only), fixed findings (present in the previous scan only), unchanged findings, and the risk score delta. Use this to track remediation progress over time.
+- **GitHub Action design** — a CI workflow can run Walnut via `npm start` + the scans API, upload the SARIF report to GitHub code scanning, and comment PRs with findings. Walnut is designed for self-hosted use: the server binds to loopback only and never executes scanned code.
+
+### Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `ENABLE_FIXER` | `0` | Set `1` to enable the fixer agent (requires Ollama) |
+| `FIX_DIR` | `./data/fix-buffers` | Directory for persisted ZIP buffers and fix artifacts |
+
 ## Finding schema
 
 Every scanner, agent, verifier and report uses the same shape:

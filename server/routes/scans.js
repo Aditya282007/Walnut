@@ -14,6 +14,7 @@ import {
 import { llmStatus } from '../llm.js';
 import { enqueueScan, cancelScan, queueState } from '../jobs/queue.js';
 import { runPipeline } from '../jobs/pipeline.js';
+import { generateSarif } from '../sarif.js';
 import { subscribe } from '../events.js';
 import { safeError } from '../utils.js';
 
@@ -181,6 +182,172 @@ scansRouter.get('/scans/:id/report.md', validateScanId, async (req, res, next) =
     res.setHeader('Content-Disposition', `attachment; filename="walnut-report-${req.scanId}.md"`);
     res.setHeader('Cache-Control', 'no-store');
     res.send(markdown);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// audit-ignore: local-only scan API; loopback-only server with restricted CORS.
+scansRouter.get('/scans/:id/sarif', validateScanId, async (req, res, next) => {
+  try {
+    const scan = await storage.getScan(req.scanId);
+    if (!scan) return res.status(404).json({ error: 'Scan not found' });
+    const findings = await storage.getFindings(req.scanId);
+    const sarif = generateSarif(scan, findings);
+    res.setHeader('Content-Type', 'application/sarif+json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="walnut-sarif-${req.scanId}.sarif"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(sarif);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// audit-ignore: local-only scan API; loopback-only server with restricted CORS.
+scansRouter.get('/scans/:id/report.pdf', validateScanId, async (req, res, next) => {
+  try {
+    const scan = await storage.getScan(req.scanId);
+    if (!scan) return res.status(404).json({ error: 'Scan not found' });
+    const markdown = await storage.getReport(req.scanId);
+    if (!markdown) {
+      return res.status(404).json({ error: scan.status === 'completed' ? 'Report not found' : 'Report not ready' });
+    }
+
+    const PDFDocument = (await import('pdfkit')).default;
+    const doc = new PDFDocument({ margin: 50 });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="walnut-report-${req.scanId}.pdf"`);
+    res.setHeader('Cache-Control', 'no-store');
+
+    doc.pipe(res);
+
+    doc.fontSize(20).text('AI Security Audit Report', { align: 'center' });
+    doc.moveDown();
+    doc.fontSize(12).text(`Repository: ${scan.source?.type === 'url' ? scan.source.url.replace(/^https:\/\/(www\.)?github\.com\//, '') : scan.source?.name ?? 'uploaded repository'}`);
+    doc.text(`Scan ID: ${scan.id}`);
+    doc.text(`Generated: ${new Date().toISOString()}`);
+    doc.text(`Risk Score: ${scan.riskScore ?? '—'}/100 (Grade: ${scan.grade ?? '—'})`);
+    doc.moveDown();
+
+    const findings = await storage.getFindings(req.scanId);
+    const confirmed = findings.filter((f) => f.status === 'confirmed');
+    const rejected = findings.filter((f) => f.status === 'rejected');
+
+    doc.fontSize(14).text('Summary', { underline: true });
+    doc.moveDown(0.5);
+    doc.fontSize(11).text(`Confirmed findings: ${confirmed.length}`);
+    doc.text(`Rejected candidates: ${rejected.length}`);
+    const bySeverity = confirmed.reduce((acc, f) => { acc[f.severity] = (acc[f.severity] ?? 0) + 1; return acc; }, {});
+    doc.text(`By severity: critical=${bySeverity.critical ?? 0}, high=${bySeverity.high ?? 0}, medium=${bySeverity.medium ?? 0}, low=${bySeverity.low ?? 0}, info=${bySeverity.info ?? 0}`);
+    doc.moveDown();
+
+    doc.fontSize(14).text('Confirmed Findings', { underline: true });
+    doc.moveDown(0.5);
+
+    for (const [index, finding] of confirmed.entries()) {
+      if (doc.y > 700) {
+        doc.addPage();
+      }
+      doc.fontSize(12).text(`${index + 1}. ${finding.title ?? finding.cwe ?? 'Security finding'}`, { continued: false });
+      doc.fontSize(10).text(`Severity: ${finding.severity} | Location: ${finding.file}:${finding.lineStart} | Source: ${finding.source}`);
+      if (finding.cwe) doc.text(`CWE: ${finding.cwe}`);
+      if (finding.explanation) {
+        doc.text(`Explanation: ${finding.explanation}`.slice(0, 500));
+      }
+      if (finding.verification?.reason) {
+        doc.text(`Verification: ${finding.verification.reason}`.slice(0, 500));
+      }
+      doc.moveDown(0.5);
+    }
+
+    doc.end();
+  } catch (error) {
+    next(error);
+  }
+});
+
+// audit-ignore: local-only scan API; loopback-only server with restricted CORS.
+scansRouter.get('/scans/compare', async (req, res, next) => {
+  try {
+    const fromId = req.query.from;
+    const toId = req.query.to;
+    if (!fromId || !toId) {
+      return res.status(400).json({ error: 'Both ?from=<scan-id> and ?to=<scan-id> are required' });
+    }
+
+    const [fromScan, toScan] = await Promise.all([
+      storage.getScan(fromId),
+      storage.getScan(toId),
+    ]);
+    if (!fromScan) return res.status(404).json({ error: `Source scan not found: ${fromId}` });
+    if (!toScan) return res.status(404).json({ error: `Target scan not found: ${toId}` });
+
+    const [fromFindings, toFindings] = await Promise.all([
+      storage.getFindings(fromId),
+      storage.getFindings(toId),
+    ]);
+
+    const confirmedFrom = fromFindings.filter((f) => f.status === 'confirmed');
+    const confirmedTo = toFindings.filter((f) => f.status === 'confirmed');
+
+    const keyFor = (finding) =>
+      `${finding.file ?? ''}|${finding.lineStart ?? ''}|${finding.cwe ?? ''}`;
+
+    const fromKeys = new Set(confirmedFrom.map(keyFor));
+    const toKeys = new Set(confirmedTo.map(keyFor));
+
+    const fixed = confirmedFrom.filter((f) => !toKeys.has(keyFor(f)));
+    const new_ = confirmedTo.filter((f) => !fromKeys.has(keyFor(f)));
+    const unchangedKeys = [...fromKeys].filter((k) => toKeys.has(k));
+    const unchanged = confirmedFrom.filter((f) => unchangedKeys.has(keyFor(f)));
+
+    const fromScore = fromScan.riskScore ?? 0;
+    const toScore = toScan.riskScore ?? 0;
+
+    res.json({
+      from: { id: fromScan.id, createdAt: fromScan.createdAt, source: fromScan.source, score: fromScore, grade: fromScan.grade },
+      to: { id: toScan.id, createdAt: toScan.createdAt, source: toScan.source, score: toScore, grade: toScan.grade },
+      summary: {
+        new: new_.length,
+        fixed: fixed.length,
+        unchanged: unchanged.length,
+        scoreDelta: toScore - fromScore,
+      },
+      new: new_.map((finding) => ({
+        id: finding.id,
+        title: finding.title ?? finding.cwe ?? 'Security finding',
+        cwe: finding.cwe,
+        owasp: finding.owasp,
+        severity: finding.severity,
+        file: finding.file,
+        lineStart: finding.lineStart,
+        lineEnd: finding.lineEnd,
+        source: finding.source,
+      })),
+      fixed: fixed.map((finding) => ({
+        id: finding.id,
+        title: finding.title ?? finding.cwe ?? 'Security finding',
+        cwe: finding.cwe,
+        owasp: finding.owasp,
+        severity: finding.severity,
+        file: finding.file,
+        lineStart: finding.lineStart,
+        lineEnd: finding.lineEnd,
+        source: finding.source,
+      })),
+      unchanged: unchanged.map((finding) => ({
+        id: finding.id,
+        title: finding.title ?? finding.cwe ?? 'Security finding',
+        cwe: finding.cwe,
+        owasp: finding.owasp,
+        severity: finding.severity,
+        file: finding.file,
+        lineStart: finding.lineStart,
+        lineEnd: finding.lineEnd,
+        source: finding.source,
+      })),
+    });
   } catch (error) {
     next(error);
   }

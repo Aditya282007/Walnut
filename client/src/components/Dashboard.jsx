@@ -21,6 +21,8 @@ export default function Dashboard({ health, onNavigate }) {
   const [scans, setScans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [compareFrom, setCompareFrom] = useState('');
+  const [compareTo, setCompareTo] = useState('');
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!quiet) setLoading(true);
@@ -192,6 +194,62 @@ export default function Dashboard({ health, onNavigate }) {
             </li>
           ))}
         </ol>
+      </section>
+
+      <section className="compare-panel" aria-label="Compare scans">
+        <div className="panel-head">
+          <div>
+            <h2 id="compare-title">Compare scans</h2>
+            <p>Select two audits to compare findings and risk scores.</p>
+          </div>
+        </div>
+        <div className="compare-selectors">
+          <div className="compare-select">
+            <label htmlFor="compare-from">From</label>
+            <select
+              id="compare-from"
+              value={compareFrom}
+              onChange={(event) => setCompareFrom(event.target.value)}
+              disabled={scans.length === 0}
+            >
+              <option value="">Select previous scan</option>
+              {scans.map((scan) => (
+                <option key={scan.id} value={scan.id}>
+                  {shortRepoName(scan.source)} · {formatDate(scan.createdAt)} · {scan.status}
+                </option>
+              ))}
+            </select>
+          </div>
+          <span className="compare-arrow" aria-hidden="true">→</span>
+          <div className="compare-select">
+            <label htmlFor="compare-to">To</label>
+            <select
+              id="compare-to"
+              value={compareTo}
+              onChange={(event) => setCompareTo(event.target.value)}
+              disabled={scans.length === 0}
+            >
+              <option value="">Select current scan</option>
+              {scans.map((scan) => (
+                <option key={scan.id} value={scan.id}>
+                  {shortRepoName(scan.source)} · {formatDate(scan.createdAt)} · {scan.status}
+                </option>
+              ))}
+            </select>
+          </div>
+          {compareFrom && compareTo && compareFrom !== compareTo ? (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => onNavigate(`/compare?from=${compareFrom}&to=${compareTo}`)}
+            >
+              Compare
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <path d="M11.25 4L4.75 10.5l6.5 6.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          ) : null}
+        </div>
       </section>
     </div>
   );

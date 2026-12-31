@@ -3,10 +3,18 @@ import { api } from './api.js';
 import Dashboard from './components/Dashboard.jsx';
 import Header from './components/Header.jsx';
 import ScanView from './components/ScanView.jsx';
+import ComparisonView from './components/ComparisonView.jsx';
 
 function parseRoute() {
-  const match = window.location.pathname.match(/^\/scan\/([^/]+)\/?$/);
-  if (match) return { name: 'scan', id: decodeURIComponent(match[1]) };
+  const scanMatch = window.location.pathname.match(/^\/scan\/([^/]+)\/?$/);
+  if (scanMatch) return { name: 'scan', id: decodeURIComponent(scanMatch[1]) };
+  const compareMatch = window.location.pathname.match(/^\/compare\/?$/);
+  if (compareMatch) {
+    const params = new URLSearchParams(window.location.search);
+    const from = params.get('from');
+    const to = params.get('to');
+    if (from && to) return { name: 'compare', from, to };
+  }
   return { name: 'dashboard' };
 }
 
@@ -74,6 +82,13 @@ export default function App() {
         <main className="main">
           {route.name === 'scan' ? (
             <ScanView key={route.id} scanId={route.id} onBack={() => navigate('/')} />
+          ) : route.name === 'compare' ? (
+            <ComparisonView
+              key={`${route.from}-${route.to}`}
+              fromId={route.from}
+              toId={route.to}
+              onBack={() => navigate('/')}
+            />
           ) : (
             <Dashboard health={health} onNavigate={navigate} />
           )}
