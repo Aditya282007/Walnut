@@ -1,0 +1,15 @@
+{
+  "id": "nodegoat",
+  "name": "OWASP NodeGoat",
+  "primary": true,
+  "optional": false,
+  "slow": false,
+  "source": {
+    "type": "github",
+    "url": "https://github.com/OWASP/NodeGoat",
+    "branch": "master",
+    "verifiedCommit": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8"
+  },
+  "expected": "expected.json",
+  "lineTolerance": 10
+}

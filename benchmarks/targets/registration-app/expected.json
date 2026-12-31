@@ -1,0 +1,29 @@
+{
+  "target": "registration-app",
+  "method": "Hand-curated from Walnut's local registration-app fixture, which plants an IDOR allocation route and an unauthenticated admin router. Line numbers are 1-based.",
+  "lineTolerance": 3,
+  "entries": [
+    {
+      "id": "registration-idor-allocations",
+      "file": "app/routes/index.js",
+      "lineStart": 10,
+      "lineEnd": 10,
+      "cwe": "CWE-639",
+      "category": "idor",
+      "description": "GET /allocations/:userId is behind login, but the handler uses the URL userId without an ownership check.",
+      "source": "server/test/fixtures/registration-app/app/routes/index.js + app/routes/session.js",
+      "verified": true
+    },
+    {
+      "id": "registration-unprotected-admin-router",
+      "file": "app/routes/admin.js",
+      "lineStart": 5,
+      "lineEnd": 5,
+      "cwe": "CWE-306",
+      "category": "missing-authentication",
+      "description": "Admin router GET /users is mounted at /admin without authentication middleware.",
+      "source": "server/test/fixtures/registration-app/app/routes/admin.js + app/routes/index.js",
+      "verified": true
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+{
+  "target": "vulnerable-app",
+  "method": "Hand-curated from the planted issues in Walnut's own local fixture. Line numbers are 1-based.",
+  "lineTolerance": 3,
+  "entries": [
+    {
+      "id": "fixture-committed-env",
+      "file": ".env",
+      "lineStart": 1,
+      "lineEnd": 4,
+      "cwe": "CWE-798",
+      "category": "hardcoded-secret",
+      "description": "Committed .env file contains JWT, database, Stripe and session secrets.",
+      "source": "server/test/fixtures/vulnerable-app/.env",
+      "verified": true
+    },
+    {
+      "id": "fixture-cors-wildcard",
+      "file": "server.js",
+      "lineStart": 10,
+      "lineEnd": 10,
+      "cwe": "CWE-942",
+      "category": "permissive-cors",
+      "description": "CORS allows any origin together with credentials.",
+      "source": "server/test/fixtures/vulnerable-app/server.js",
+      "verified": true
+    },
+    {
+      "id": "fixture-insecure-session-cookie",
+      "file": "server.js",
+      "lineStart": 12,
+      "lineEnd": 17,
+      "cwe": "CWE-1004",
+      "category": "insecure-cookie",
+      "description": "Session cookie has secure:false and omits httpOnly and sameSite.",
+      "source": "server/test/fixtures/vulnerable-app/server.js",
+      "verified": true
+    },
+    {
+      "id": "fixture-session-secret-fallback",
+      "file": "server.js",
+      "lineStart": 13,
+      "lineEnd": 13,
+      "cwe": "CWE-798",
+      "category": "hardcoded-secret",
+      "description": "Session secret falls back to a hardcoded literal.",
+      "source": "server/test/fixtures/vulnerable-app/server.js",
+      "verified": true
+    },
+    {
+      "id": "fixture-jwt-secret",
+      "file": "middleware/auth.js",
+      "lineStart": 7,
+      "lineEnd": 7,
+      "cwe": "CWE-798",
+      "category": "hardcoded-secret",
+      "description": "JWT verification uses a hardcoded signing secret.",
+      "source": "server/test/fixtures/vulnerable-app/middleware/auth.js",
+      "verified": true
+    },
+    {
+      "id": "fixture-xss-dangerously-set-inner-html",
+      "file": "client/src/Comment.jsx",
+      "lineStart": 4,
+      "lineEnd": 4,
+      "cwe": "CWE-79",
+      "category": "xss",
+      "description": "Comment body is rendered as raw HTML with dangerouslySetInnerHTML.",
+      "source": "server/test/fixtures/vulnerable-app/client/src/Comment.jsx",
+      "verified": true
+    },
+    {
+      "id": "fixture-register-role",
+      "file": "routes/users.js",
+      "lineStart": 14,
+      "lineEnd": 14,
+      "cwe": "CWE-269",
+      "category": "privilege-escalation",
+      "description": "Open registration accepts attacker-controlled role/isAdmin values from the request body.",
+      "source": "server/test/fixtures/vulnerable-app/routes/users.js + controllers/users.js",
+      "verified": true
+    },
+    {
+      "id": "fixture-privilege-mass-assignment",
+      "file": "routes/users.js",
+      "lineStart": 14,
+      "lineEnd": 14,
+      "cwe": "CWE-915",
+      "category": "mass-assignment",
+      "description": "Registration handler mass-assigns client-controlled privilege fields into the user model.",
+      "source": "server/test/fixtures/vulnerable-app/routes/users.js + controllers/users.js",
+      "verified": true
+    },
+    {
+      "id": "fixture-nosql-login",
+      "file": "controllers/users.js",
+      "lineStart": 23,
+      "lineEnd": 23,
+      "cwe": "CWE-943",
+      "category": "nosql-injection",
+      "description": "Login passes request body fields directly into a Mongoose findOne query.",
+      "source": "server/test/fixtures/vulnerable-app/controllers/users.js",
+      "verified": true
+    },
+    {
+      "id": "fixture-sqli-search",
+      "file": "controllers/users.js",
+      "lineStart": 29,
+      "lineEnd": 29,
+      "cwe": "CWE-89",
+      "category": "sql-injection",
+      "description": "User search interpolates req.query.q into a raw SQL string.",
+      "source": "server/test/fixtures/vulnerable-app/controllers/users.js",
+      "verified": true
+    },
+    {
+      "id": "fixture-ssrf-avatar",
+      "file": "controllers/users.js",
+      "lineStart": 34,
+      "lineEnd": 34,
+      "cwe": "CWE-918",
+      "category": "ssrf",
+      "description": "Avatar import fetches a user-controlled URL with axios.",
+      "source": "server/test/fixtures/vulnerable-app/controllers/users.js",
+      "verified": true
+    },
+    {
+      "id": "fixture-path-traversal-documents",
+      "file": "controllers/users.js",
+      "lineStart": 39,
+      "lineEnd": 39,
+      "cwe": "CWE-22",
+      "category": "path-traversal",
+      "description": "Document download joins req.params.name onto the documents directory without containment.",
+      "source": "server/test/fixtures/vulnerable-app/controllers/users.js",
+      "verified": true
+    },
+    {
+      "id": "fixture-unprotected-admin-routes",
+      "file": "routes/admin.js",
+      "lineStart": 6,
+      "lineEnd": 16,
+      "cwe": "CWE-306",
+      "category": "missing-authentication",
+      "description": "All admin user-management routes are reachable without authentication middleware.",
+      "source": "server/test/fixtures/vulnerable-app/routes/admin.js",
+      "verified": true
+    },
+    {
+      "id": "fixture-no-rate-limit",
+      "file": "routes/users.js",
+      "lineStart": 15,
+      "lineEnd": 15,
+      "cwe": "CWE-307",
+      "category": "missing-rate-limiting",
+      "description": "Login route has no rate limiting or lockout.",
+      "source": "server/test/fixtures/vulnerable-app/routes/users.js",
+      "verified": true
+    },
+    {
+      "id": "fixture-slopquatted-package",
+      "file": "package.json",
+      "lineStart": 16,
+      "lineEnd": 16,
+      "cwe": "CWE-829",
+      "category": "malicious-dependency",
+      "description": "Dependency 'loadsh' mimics the popular 'lodash' package and is not a legitimate trusted name.",
+      "source": "server/test/fixtures/vulnerable-app/package.json",
+      "verified": true,
+      "lineTolerance": 1
+    },
+    {
+      "id": "fixture-stack-trace-disclosure",
+      "file": "middleware/error.js",
+      "lineStart": 3,
+      "lineEnd": 3,
+      "cwe": "CWE-209",
+      "category": "error-info-leak",
+      "description": "Error handler returns err.message and err.stack to the client.",
+      "source": "server/test/fixtures/vulnerable-app/middleware/error.js",
+      "verified": true
+    },
+    {
+      "id": "fixture-missing-security-headers",
+      "file": "server.js",
+      "lineStart": 9,
+      "lineEnd": 10,
+      "cwe": "CWE-693",
+      "category": "security-misconfiguration",
+      "description": "Express app is created without Helmet or equivalent security headers.",
+      "source": "server/test/fixtures/vulnerable-app/server.js",
+      "verified": true
+    },
+    {
+      "id": "fixture-csrf-state-changing-routes",
+      "file": "routes/admin.js",
+      "lineStart": 11,
+      "lineEnd": 16,
+      "cwe": "CWE-352",
+      "category": "csrf",
+      "description": "State-changing admin routes use no CSRF protection.",
+      "source": "server/test/fixtures/vulnerable-app/routes/admin.js",
+      "verified": true
+    }
+  ]
+}

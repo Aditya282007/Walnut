@@ -1,0 +1,240 @@
+{
+  "target": "nodegoat",
+  "verifiedCommit": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+  "method": "Curated from the NodeGoat in-app tutorial (app/views/tutorial/a1-a10, redos, ssrf) and cross-checked against the source at the verified commit. Line numbers are 1-based. Entries are not copied from Walnut output.",
+  "lineTolerance": 10,
+  "entries": [
+    {
+      "id": "nodegoat-eval-contributions",
+      "file": "app/routes/contributions.js",
+      "lineStart": 32,
+      "lineEnd": 34,
+      "cwe": "CWE-94",
+      "category": "code-injection",
+      "description": "A1-1 Server-side JS injection: untrusted contribution values are passed directly to eval().",
+      "source": "app/views/tutorial/a1.html (A1 - 1 Server Side JS Injection)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-nosql-allocations",
+      "file": "app/data/allocations-dao.js",
+      "lineStart": 77,
+      "lineEnd": 79,
+      "cwe": "CWE-943",
+      "category": "nosql-injection",
+      "description": "A1-2 NoSQL/SSJS injection: the threshold query parameter is interpolated into a MongoDB $where expression.",
+      "source": "app/views/tutorial/a1.html (A1 - 2 SQL and NoSQL Injection)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-log-injection",
+      "file": "app/routes/session.js",
+      "lineStart": 64,
+      "lineEnd": 64,
+      "cwe": "CWE-117",
+      "category": "log-injection",
+      "description": "A1-3 Log injection: the unsanitized userName from a failed login is written to the console log.",
+      "source": "app/views/tutorial/a1.html (A1 - 3 Log Injection)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-plaintext-password",
+      "file": "app/data/user-dao.js",
+      "lineStart": 20,
+      "lineEnd": 61,
+      "cwe": "CWE-256",
+      "category": "plaintext-password",
+      "description": "A2-1 Broken authentication: passwords are stored and compared in plaintext; the bcrypt implementation is commented out.",
+      "source": "app/views/tutorial/a2.html (Protecting user credentials)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-insecure-session-cookie",
+      "file": "server.js",
+      "lineStart": 78,
+      "lineEnd": 102,
+      "cwe": "CWE-1004",
+      "category": "insecure-cookie",
+      "description": "A2-2/A3 Session cookie has no HttpOnly, Secure or maxAge settings (the cookie options are commented out).",
+      "source": "app/views/tutorial/a2.html (Session timeout and protecting cookies in transit)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-session-fixation",
+      "file": "app/routes/session.js",
+      "lineStart": 104,
+      "lineEnd": 117,
+      "cwe": "CWE-384",
+      "category": "session-fixation",
+      "description": "A2-3 Session hijacking: the session ID is not regenerated after a successful login.",
+      "source": "app/views/tutorial/a2.html (Session hijacking)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-weak-password-policy",
+      "file": "app/routes/session.js",
+      "lineStart": 144,
+      "lineEnd": 174,
+      "cwe": "CWE-521",
+      "category": "weak-password-policy",
+      "description": "A2-2 Password guessing: signup accepts any 1-20 character password; the stronger password regex is commented out.",
+      "source": "app/views/tutorial/a2.html (Password Guessing Attacks)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-user-enumeration",
+      "file": "app/routes/session.js",
+      "lineStart": 59,
+      "lineEnd": 95,
+      "cwe": "CWE-204",
+      "category": "user-enumeration",
+      "description": "A2-2 Account enumeration: distinct 'Invalid username' and 'Invalid password' errors reveal which accounts exist.",
+      "source": "app/views/tutorial/a2.html (Username/Password Enumeration)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-xss-autoescape",
+      "file": "server.js",
+      "lineStart": 134,
+      "lineEnd": 142,
+      "cwe": "CWE-79",
+      "category": "xss",
+      "description": "A3 Cross-site scripting: Swig template autoescaping is explicitly disabled.",
+      "source": "app/views/tutorial/a3.html (Source Code Example)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-idor-allocations",
+      "file": "app/routes/allocations.js",
+      "lineStart": 16,
+      "lineEnd": 23,
+      "cwe": "CWE-639",
+      "category": "idor",
+      "description": "A4 Insecure direct object reference: allocations are fetched using the userId from the URL without an ownership check.",
+      "source": "app/views/tutorial/a4.html (Source Code Example)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-missing-security-headers",
+      "file": "server.js",
+      "lineStart": 34,
+      "lineEnd": 66,
+      "cwe": "CWE-693",
+      "category": "security-misconfiguration",
+      "description": "A5 Security misconfiguration: Helmet security headers (CSP, HSTS, frame guard, no-cache) are commented out.",
+      "source": "app/views/tutorial/a5.html (Source Code Example)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-insecure-transport",
+      "file": "server.js",
+      "lineStart": 144,
+      "lineEnd": 147,
+      "cwe": "CWE-319",
+      "category": "insecure-transport",
+      "description": "A6 Sensitive data exposure: the application serves authenticated traffic over plain HTTP instead of HTTPS.",
+      "source": "app/views/tutorial/a6.html (Source Code Example)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-sensitive-profile-data",
+      "file": "app/data/profile-dao.js",
+      "lineStart": 52,
+      "lineEnd": 59,
+      "cwe": "CWE-312",
+      "category": "sensitive-data-storage",
+      "description": "A6 Sensitive data exposure: bank account and routing numbers are stored without encryption (only SSN and DOB are encrypted).",
+      "source": "app/views/tutorial/a6.html + app/data/profile-dao.js",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-benefits-missing-admin-auth",
+      "file": "app/routes/index.js",
+      "lineStart": 55,
+      "lineEnd": 56,
+      "cwe": "CWE-862",
+      "category": "missing-authorization",
+      "description": "A7 Missing function-level access control: /benefits routes require login but not the admin role; the isAdmin fix is commented out.",
+      "source": "app/views/tutorial/a7.html (Source Code Examples)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-csrf",
+      "file": "server.js",
+      "lineStart": 104,
+      "lineEnd": 113,
+      "cwe": "CWE-352",
+      "category": "csrf",
+      "description": "A8 Cross-site request forgery: the CSRF middleware block is commented out, so state-changing form posts carry no token.",
+      "source": "app/views/tutorial/a8.html (Source Code Example)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-vulnerable-dependencies",
+      "file": "package.json",
+      "lineStart": 7,
+      "lineEnd": 63,
+      "cwe": "CWE-1104",
+      "category": "vulnerable-dependency",
+      "description": "A9 Using components with known vulnerabilities: the manifest pins outdated packages; the tutorial specifically calls out marked 0.3.5.",
+      "source": "app/views/tutorial/a9.html (Insecure Dependencies Example) + package.json",
+      "verified": true,
+      "lineTolerance": 0
+    },
+    {
+      "id": "nodegoat-open-redirect",
+      "file": "app/routes/index.js",
+      "lineStart": 69,
+      "lineEnd": 73,
+      "cwe": "CWE-601",
+      "category": "open-redirect",
+      "description": "A10 Unvalidated redirect: GET /learn redirects to the unvalidated req.query.url value.",
+      "source": "app/views/tutorial/a10.html (Attack Mechanics)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-redos-profile",
+      "file": "app/routes/profile.js",
+      "lineStart": 52,
+      "lineEnd": 61,
+      "cwe": "CWE-1333",
+      "category": "redos",
+      "description": "ReDoS: the catastrophic-backtracking regex /([0-9]+)+#/ is tested against the user-controlled bankRouting value.",
+      "source": "app/views/tutorial/redos.html (Source Code Example)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-ssrf-research",
+      "file": "app/routes/research.js",
+      "lineStart": 14,
+      "lineEnd": 16,
+      "cwe": "CWE-918",
+      "category": "ssrf",
+      "description": "SSRF: the research stock lookup fetches req.query.url + req.query.symbol with needle.get without an allowlist.",
+      "source": "app/views/tutorial/ssrf.html (Attack Mechanics)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-missing-brute-force-protection",
+      "file": "app/routes/index.js",
+      "lineStart": 32,
+      "lineEnd": 38,
+      "cwe": "CWE-307",
+      "category": "missing-rate-limiting",
+      "description": "A2-2 Password guessing: authentication endpoints have no rate limiting or account lockout after repeated failures.",
+      "source": "app/views/tutorial/a2.html (Password Guessing Attacks)",
+      "verified": true
+    },
+    {
+      "id": "nodegoat-hardcoded-session-secret",
+      "file": "config/env/all.js",
+      "lineStart": 8,
+      "lineEnd": 8,
+      "cwe": "CWE-798",
+      "category": "hardcoded-secret",
+      "description": "Session-signing secret is hardcoded in repository configuration instead of being supplied from the environment.",
+      "source": "config/env/all.js + app/views/tutorial/a5.html (session secret configuration)",
+      "verified": true
+    }
+  ]
+}

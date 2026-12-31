@@ -1,0 +1,142 @@
+{
+  "target": "juice-shop",
+  "verifiedCommit": "2ce4a9b3f6eabb27affe2cdb80cee71958142ac2",
+  "method": "Curated starter set of code-confirmed, intentionally vulnerable Juice Shop routes at the verified commit. This optional target is slow and large; the list is not exhaustive. Line numbers are 1-based.",
+  "lineTolerance": 8,
+  "entries": [
+    {
+      "id": "juice-sqli-login",
+      "file": "routes/login.ts",
+      "lineStart": 34,
+      "lineEnd": 34,
+      "cwe": "CWE-89",
+      "category": "sql-injection",
+      "description": "Login Admin/Bender/Jim challenges: email and password-hash values are interpolated into a raw Sequelize SQL query.",
+      "source": "routes/login.ts (vuln-code-snippet vuln-line loginAdminChallenge loginBenderChallenge loginJimChallenge)",
+      "verified": true
+    },
+    {
+      "id": "juice-sqli-search",
+      "file": "routes/search.ts",
+      "lineStart": 23,
+      "lineEnd": 23,
+      "cwe": "CWE-89",
+      "category": "sql-injection",
+      "description": "Product Search / Database Schema challenges: req.query.q is interpolated into a raw SQL LIKE query.",
+      "source": "routes/search.ts (vuln-code-snippet vuln-line unionSqlInjectionChallenge dbSchemaChallenge)",
+      "verified": true
+    },
+    {
+      "id": "juice-idor-basket",
+      "file": "routes/basket.ts",
+      "lineStart": 17,
+      "lineEnd": 20,
+      "cwe": "CWE-639",
+      "category": "idor",
+      "description": "Basket access looks up the basket solely by the request path id, without checking that it belongs to the caller.",
+      "source": "routes/basket.ts (id = req.params.id; BasketModel.findOne({ where: { id } }))",
+      "verified": true
+    },
+    {
+      "id": "juice-ssrf-profile-image",
+      "file": "routes/profileImageUrlUpload.ts",
+      "lineStart": 18,
+      "lineEnd": 24,
+      "cwe": "CWE-918",
+      "category": "ssrf",
+      "description": "Server-Side Request Forgery challenge: the server fetches an arbitrary user-supplied imageUrl.",
+      "source": "routes/profileImageUrlUpload.ts (fetch(url) on req.body.imageUrl)",
+      "verified": true
+    },
+    {
+      "id": "juice-path-traversal-file-server",
+      "file": "routes/fileServer.ts",
+      "lineStart": 26,
+      "lineEnd": 32,
+      "cwe": "CWE-22",
+      "category": "path-traversal",
+      "description": "Poison Null Byte / Forgotten Backup challenges: a partially filtered file parameter is resolved under ftp/ and sent to the client.",
+      "source": "routes/fileServer.ts (verify() and res.sendFile(path.resolve('ftp/', file)))",
+      "verified": true
+    },
+    {
+      "id": "juice-nosql-product-reviews",
+      "file": "routes/updateProductReviews.ts",
+      "lineStart": 17,
+      "lineEnd": 20,
+      "cwe": "CWE-943",
+      "category": "nosql-injection",
+      "description": "NoSQL Reviews challenge: req.body.id is used directly as a MongoDB query selector with multi:true.",
+      "source": "routes/updateProductReviews.ts (vuln-code-snippet vuln-line noSqlReviewsChallenge forgedReviewChallenge)",
+      "verified": true
+    },
+    {
+      "id": "juice-eval-username",
+      "file": "routes/userProfile.ts",
+      "lineStart": 57,
+      "lineEnd": 65,
+      "cwe": "CWE-94",
+      "category": "code-injection",
+      "description": "Username XSS / SSTI challenge: a #{...} username is evaluated with eval() before being inserted into the profile template.",
+      "source": "routes/userProfile.ts (eval(code) in usernameXssChallenge branch)",
+      "verified": true
+    },
+    {
+      "id": "juice-b2b-order-code-exec",
+      "file": "routes/b2bOrder.ts",
+      "lineStart": 19,
+      "lineEnd": 23,
+      "cwe": "CWE-94",
+      "category": "code-injection",
+      "description": "RCE challenge: attacker-controlled orderLinesData is evaluated inside a vm context through notevil's eval.",
+      "source": "routes/b2bOrder.ts (vm.runInContext('safeEval(orderLinesData)', ...))",
+      "verified": true
+    },
+    {
+      "id": "juice-open-redirect",
+      "file": "routes/redirect.ts",
+      "lineStart": 14,
+      "lineEnd": 18,
+      "cwe": "CWE-601",
+      "category": "open-redirect",
+      "description": "Open Redirect challenge: query.to is passed to res.redirect after an allowlist check that can be bypassed.",
+      "source": "routes/redirect.ts (redirectChallenge / isUnintendedRedirect)",
+      "verified": true
+    },
+    {
+      "id": "juice-csrf-update-profile",
+      "file": "routes/updateUserProfile.ts",
+      "lineStart": 31,
+      "lineEnd": 38,
+      "cwe": "CWE-352",
+      "category": "csrf",
+      "description": "CSRF challenge: username changes rely on cookie authentication without a CSRF token or origin enforcement on the update.",
+      "source": "routes/updateUserProfile.ts (csrfChallenge branch + user.update)",
+      "verified": true
+    },
+    {
+      "id": "juice-vulnerable-dependencies",
+      "file": "package.json",
+      "lineStart": 95,
+      "lineEnd": 143,
+      "cwe": "CWE-1104",
+      "category": "vulnerable-dependency",
+      "description": "The intentionally vulnerable application pins old packages (for example jsonwebtoken 0.4.0 and sanitize-html 1.4.2).",
+      "source": "package.json dependencies block",
+      "verified": true,
+      "lineTolerance": 0
+    },
+    {
+      "id": "juice-weak-jwt-library",
+      "file": "package.json",
+      "lineStart": 122,
+      "lineEnd": 122,
+      "cwe": "CWE-1104",
+      "category": "vulnerable-dependency",
+      "description": "jsonwebtoken 0.4.0 is an obsolete JWT implementation with known algorithm-handling weaknesses.",
+      "source": "package.json line 122",
+      "verified": true,
+      "lineTolerance": 0
+    }
+  ]
+}

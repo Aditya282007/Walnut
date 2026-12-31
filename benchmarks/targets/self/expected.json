@@ -1,0 +1,6 @@
+{
+  "target": "self",
+  "method": "Walnut's own codebase is a false-positive regression target: the intentional vulnerable apps live under server/test/fixtures and are excluded from production scans by the pipeline's test-path gate. There are therefore no expected production issues at this commit. This target is local so each developer scans their working tree.",
+  "lineTolerance": 3,
+  "entries": []
+}

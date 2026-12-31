@@ -1,0 +1,15 @@
+{
+  "id": "juice-shop",
+  "name": "OWASP Juice Shop",
+  "primary": false,
+  "optional": true,
+  "slow": true,
+  "source": {
+    "type": "github",
+    "url": "https://github.com/juice-shop/juice-shop",
+    "branch": "master",
+    "verifiedCommit": "2ce4a9b3f6eabb27affe2cdb80cee71958142ac2"
+  },
+  "expected": "expected.json",
+  "lineTolerance": 8
+}

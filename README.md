@@ -165,6 +165,78 @@ curl -X POST http://127.0.0.1:4317/api/scans \
 
 In a local run with scanners unavailable, the AST recovered 19 Express routes and the pipeline confirmed the `GET /allocations/:userId` IDOR while rejecting four redirect false positives proposed by injection heuristics. That is the intended pattern: scanner/agent noise is allowed to be proposed, then grounded or dropped by the verifier.
 
+## Benchmarks
+
+The benchmark harness measures detection quality against curated expected lists. It runs the same audit pipeline and leaves scanner, agent and verifier behavior untouched.
+
+```bash
+npm run bench -- list                 # list targets and expected-entry counts
+npm run bench -- nodegoat             # run the full pipeline and append a dated result
+npm run bench -- vulnerable-app       # scan a local target (zipped in memory)
+WALNUT_BENCH_NO_LLM=1 npm run bench -- vulnerable-app   # deterministic smoke test
+```
+
+Each target lives in `benchmarks/targets/<id>/` with `target.json` and `expected.json`. Each expected entry records `file`, an approximate `lineStart`–`lineEnd` range, `cwe`, `category`, a short `description`, and a `verified` flag. Unverified items are marked `"verified": false` rather than being treated as confirmed. The NodeGoat list is curated from NodeGoat's in-app tutorial (`a1`–`a10`, ReDoS, SSRF) and checked against its source at commit `c5cb68a7084e4ae7dcc60e6a98768720a81841e8`; entries are not copied from Walnut output.
+
+| Target | Source | Expected | Notes |
+| --- | --- | ---: | --- |
+| `nodegoat` | `github.com/OWASP/NodeGoat` (`master`) | 21 | Primary target. Curated from the documented vulnerabilities. |
+| `juice-shop` | `github.com/juice-shop/juice-shop` (`master`) | 12 | Optional, large starter list; not exhaustive. |
+| `vulnerable-app` | `server/test/fixtures/vulnerable-app` | 18 | Local fixture covering most agent/scanner categories. |
+| `registration-app` | `server/test/fixtures/registration-app` | 2 | Local fixture for admin-router and IDOR regressions. |
+| `self` | This repository working tree | 0 | Local false-positive regression target; intentional fixture vulns are excluded by the pipeline's test-path gate. |
+
+GitHub targets go through the normal clone path. Local targets are read from disk, zipped in memory and scanned through the normal ZIP ingest path; no repository code is executed. Each run uses an isolated temporary `DATA_DIR` and cleans it up afterwards, so your `data/` scan history is not touched.
+
+To benchmark one of your own local apps, create `benchmarks/targets/<id>/target.json`:
+
+```json
+{
+  "id": "my-app",
+  "name": "My App",
+  "source": { "type": "local", "path": "../MyApp" },
+  "expected": "expected.json",
+  "lineTolerance": 5
+}
+```
+
+`path` is resolved relative to this repository's root. Add an `expected.json` with `{ "entries": [...] }` using the entry shape above. Paths to untracked or ignored files such as `.env` can be excluded with `"exclude": [".env"]` in the source object.
+
+### Matching rules
+
+Only confirmed findings are scored; rejected candidates and candidates left unreviewed are listed in the run metadata only through the confirmed/rejected counts.
+
+- A finding matches an expected entry when it has the **same file** (normalized path), the **same category**, and its line range is within the entry's tolerance (`lineTolerance`; default 5 lines, NodeGoat 10, per-entry overrides allowed).
+- Categories are inferred in `benchmarks/lib.js` from the finding's CWE, its scanner source (for example `osv-scanner` is always `vulnerable-dependency`), and fallback keywords for findings without a CWE.
+- An expected entry is a **known issue region**: every confirmed finding inside at least one region counts as a true positive, and a region is *covered* when at least one finding falls inside it. Precision = TP findings / confirmed findings. Recall = covered regions / expected entries. Uncovered entries are false negatives; confirmed findings outside every region are false positives.
+
+Each run prints a Markdown section with a summary table (TP, FP, FN, precision, recall, scan time), a per-category breakdown, and matched/missed/unmatched detail tables. It is appended to `benchmarks/results/<local-date>.md`.
+
+### Baseline — 2026-12-31
+
+Recorded in [`benchmarks/results/2026-12-31.md`](benchmarks/results/2026-12-31.md) with `npm run bench -- nodegoat`, before any Stage 2 scanner or agent changes. Configuration: full pipeline with Ollama `qwen2.5:7b-instruct-q4_K_M`; Semgrep 1.182.1, Gitleaks 8.30.1, osv-scanner 2.7.0; NodeGoat `master` as cloned on 2026-12-31.
+
+| Metric | Baseline |
+| --- | ---: |
+| Expected issues (regions) | 21 |
+| Covered expected issues | 3 |
+| Confirmed findings | 19 |
+| True positives (TP findings) | 18 |
+| False positives (FP findings) | 1 |
+| False negatives (FN regions) | 18 |
+| Precision | 94.7% (18/19) |
+| Recall | 14.3% (3/21) |
+| Scan time | 436.2 s (7m 16s) |
+
+What the baseline shows:
+
+- **Detected:** 16 OSV dependency findings (all matching the single `package.json` dependency region), the open redirect in `app/routes/index.js` (line 72), and missing rate limiting in `app/routes/index.js` (line 33).
+- **Not detected (17 regions):** `eval()` code injection, NoSQL `$where`, log injection, plaintext password storage, insecure session cookie, session fixation, weak password policy, user enumeration, Swig autoescape-off XSS, missing security headers, plain HTTP transport, plaintext bank details, missing admin authorization on `/benefits`, missing CSRF protection, ReDoS, SSRF, and the hardcoded session secret.
+- **Location mismatch:** the real IDOR was confirmed at `app/routes/index.js:63` (where the route is registered), while the expected entry is in `app/routes/allocations.js:16-23` (where the URL parameter is used). Because the file differs it counts as one FP and leaves the IDOR region uncovered (one FN).
+- **LLM note:** the first auth-agent call timed out at 120 s and succeeded on retry; scan time is sensitive to local model latency. Stage 3 targets these costs.
+
+Use this table as the comparison point for later stages.
+
 ## Verification model
 
 The verifier is the core of the false-positive reduction:
@@ -274,6 +346,11 @@ server/
   storage.js                 atomic JSON storage behind one interface
   index.js                   Express app, security headers, CORS, static SPA
   scripts/dry-run.js         deterministic local diagnostic
+benchmarks/
+  run.js                     benchmark CLI (isolated scan + result file)
+  lib.js                     category inference, region matching, Markdown report
+  targets/<id>/              target.json + expected.json expected-issue lists
+  results/<date>.md          dated benchmark results (baseline is committed)
 data/                        scan JSON/reports (gitignored)
 ```
 
@@ -285,7 +362,7 @@ Core modules carry a `CORE - to be rewritten by hand` header: the schema, AST/ta
 npm test
 ```
 
-Covers schema normalization and dedupe regressions, URL/query validation, secret redaction, AST route composition (including app-factory registration and class handlers), taint tracing and sanitizers, ZIP safety/limits, verifier gates and dependency false-positive suppression.
+Covers schema normalization and dedupe regressions, URL/query validation, secret redaction, AST route composition (including app-factory registration and class handlers), taint tracing and sanitizers, ZIP safety/limits, verifier gates, dependency false-positive suppression, and the benchmark matcher/report renderer.
 
 The tests use `node:test` and need no network, Ollama or external scanners.
 

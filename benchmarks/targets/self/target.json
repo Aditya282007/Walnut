@@ -1,0 +1,14 @@
+{
+  "id": "self",
+  "name": "Walnut (self-audit)",
+  "primary": false,
+  "optional": false,
+  "slow": false,
+  "source": {
+    "type": "local",
+    "path": ".",
+    "exclude": [".env", ".env.local"]
+  },
+  "expected": "expected.json",
+  "lineTolerance": 3
+}

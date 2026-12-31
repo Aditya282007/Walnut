@@ -14,7 +14,8 @@
     "build": "npm run build --workspace client",
     "start": "node server/index.js",
     "test": "node --test server/test/*.test.js",
-    "dry-run": "node server/scripts/dry-run.js"
+    "dry-run": "node server/scripts/dry-run.js",
+    "bench": "node benchmarks/run.js"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

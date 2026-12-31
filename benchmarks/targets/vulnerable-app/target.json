@@ -1,0 +1,13 @@
+{
+  "id": "vulnerable-app",
+  "name": "Walnut fixture: vulnerable-app",
+  "primary": false,
+  "optional": false,
+  "slow": false,
+  "source": {
+    "type": "local",
+    "path": "server/test/fixtures/vulnerable-app"
+  },
+  "expected": "expected.json",
+  "lineTolerance": 3
+}

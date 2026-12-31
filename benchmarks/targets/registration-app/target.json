@@ -1,0 +1,13 @@
+{
+  "id": "registration-app",
+  "name": "Walnut fixture: registration-app",
+  "primary": false,
+  "optional": false,
+  "slow": false,
+  "source": {
+    "type": "local",
+    "path": "server/test/fixtures/registration-app"
+  },
+  "expected": "expected.json",
+  "lineTolerance": 3
+}
