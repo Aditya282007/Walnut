@@ -1,0 +1,163 @@
+rules:
+  - id: walnut.javascript.nosql-request-object
+    languages: [javascript, typescript]
+    message: A request body/query object is passed directly into a NoSQL query. Query operators from user input can bypass filters ($ne, $gt, $where).
+    severity: ERROR
+    metadata:
+      cwe: ["CWE-943: Improper Neutralization of Special Elements in Data Query Logic"]
+      owasp: ["A03:2021 - Injection"]
+    patterns:
+      - pattern-either:
+          - pattern: $MODEL.find($REQ.body)
+          - pattern: $MODEL.findOne($REQ.body)
+          - pattern: $MODEL.findOne($REQ.query)
+          - pattern: $MODEL.find($REQ.query)
+          - pattern: $MODEL.updateOne($REQ.body, ...)
+          - pattern: $MODEL.updateMany($REQ.body, ...)
+          - pattern: $MODEL.deleteOne($REQ.body)
+          - pattern: $MODEL.deleteMany($REQ.body)
+          - pattern: $MODEL.findById(req.params.$ID)
+
+  - id: walnut.javascript.nosql-where
+    languages: [javascript, typescript]
+    message: MongoDB $where with request data can execute JavaScript on the database server.
+    severity: ERROR
+    metadata:
+      cwe: ["CWE-943: Improper Neutralization of Special Elements in Data Query Logic"]
+      owasp: ["A03:2021 - Injection"]
+    pattern-regex: '\$where\s*:\s*[^,}]*req\.'
+
+  - id: walnut.javascript.sql-string-concat
+    languages: [javascript, typescript]
+    message: SQL is built by concatenating request data. Use parameterized queries instead.
+    severity: ERROR
+    metadata:
+      cwe: ["CWE-89: SQL Injection"]
+      owasp: ["A03:2021 - Injection"]
+    pattern-regex: '(?i)(?:db|pool|client|connection|conn|knex)\.(?:query|raw|execute)\s*\(\s*[`''"][^`''"]*(?:\+|\$\{)[^)]*req\.'
+
+  - id: walnut.javascript.command-injection
+    languages: [javascript, typescript]
+    message: Request data reaches a shell command execution API.
+    severity: ERROR
+    metadata:
+      cwe: ["CWE-78: OS Command Injection"]
+      owasp: ["A03:2021 - Injection"]
+    patterns:
+      - pattern-either:
+          - pattern: exec($REQ.$FIELD, ...)
+          - pattern: execSync($REQ.$FIELD, ...)
+          - pattern: spawn($REQ.$FIELD, ...)
+          - pattern: $CP.exec($REQ.$FIELD, ...)
+          - pattern: $CP.execSync($REQ.$FIELD, ...)
+
+  - id: walnut.javascript.eval-request-data
+    languages: [javascript, typescript]
+    message: eval()/new Function() receives request data.
+    severity: ERROR
+    metadata:
+      cwe: ["CWE-94: Code Injection"]
+      owasp: ["A03:2021 - Injection"]
+    patterns:
+      - pattern-either:
+          - pattern: eval($REQ.$FIELD)
+          - pattern: new Function($REQ.$FIELD)
+          - pattern: Function($REQ.$FIELD)
+
+  - id: walnut.javascript.xss-response
+    languages: [javascript, typescript]
+    message: Request data is written directly into an HTML response.
+    severity: ERROR
+    metadata:
+      cwe: ["CWE-79: Cross-site Scripting"]
+      owasp: ["A03:2021 - Injection"]
+    patterns:
+      - pattern-either:
+          - pattern: res.send($REQ.query.$FIELD)
+          - pattern: res.send($REQ.params.$FIELD)
+          - pattern: res.send(req.body)
+          - pattern: res.write($REQ.query.$FIELD)
+          - pattern: res.write($REQ.params.$FIELD)
+          - pattern: <$EL dangerouslySetInnerHTML={{__html: $REQ.$FIELD}} />
+
+  - id: walnut.javascript.ssrf-request-url
+    languages: [javascript, typescript]
+    message: A server-side HTTP request uses a user-controlled URL (SSRF).
+    severity: ERROR
+    metadata:
+      cwe: ["CWE-918: Server-Side Request Forgery"]
+      owasp: ["A10:2021 - Server-Side Request Forgery"]
+    patterns:
+      - pattern-either:
+          - pattern: fetch($REQ.body.$FIELD)
+          - pattern: fetch($REQ.query.$FIELD)
+          - pattern: fetch($REQ.params.$FIELD)
+          - pattern: axios.get($REQ.body.$FIELD)
+          - pattern: axios.get($REQ.query.$FIELD)
+          - pattern: axios($REQ.body)
+          - pattern: got($REQ.query.$FIELD)
+          - pattern: http.get($REQ.query.$FIELD)
+
+  - id: walnut.javascript.path-traversal
+    languages: [javascript, typescript]
+    message: A filesystem path is built from request data without validation.
+    severity: ERROR
+    metadata:
+      cwe: ["CWE-22: Path Traversal"]
+      owasp: ["A01:2021 - Broken Access Control"]
+    patterns:
+      - pattern-either:
+          - pattern: fs.readFile($REQ.params.$FIELD, ...)
+          - pattern: fs.readFile($REQ.query.$FIELD, ...)
+          - pattern: fs.createReadStream($REQ.params.$FIELD, ...)
+          - pattern: fs.readFileSync($REQ.query.$FIELD, ...)
+          - pattern: res.sendFile($REQ.params.$FIELD)
+          - pattern: path.join($DIR, $REQ.params.$FIELD)
+
+  - id: walnut.javascript.permissive-cors
+    languages: [javascript, typescript]
+    message: CORS allows every origin. Combined with cookies this enables cross-site data theft.
+    severity: WARNING
+    metadata:
+      cwe: ["CWE-942: Permissive Cross-domain Policy"]
+      owasp: ["A05:2021 - Security Misconfiguration"]
+    patterns:
+      - pattern-either:
+          - pattern: cors({origin: "*", ...})
+          - pattern: cors({origin: true, ...})
+          - pattern: $RES.setHeader("Access-Control-Allow-Origin", "*")
+          - pattern: $RES.header("Access-Control-Allow-Origin", "*")
+
+  - id: walnut.javascript.open-redirect
+    languages: [javascript, typescript]
+    message: Redirect target is taken from request data.
+    severity: WARNING
+    metadata:
+      cwe: ["CWE-601: URL Redirection to Untrusted Site"]
+      owasp: ["A01:2021 - Broken Access Control"]
+    patterns:
+      - pattern-either:
+          - pattern: res.redirect($REQ.query.$FIELD)
+          - pattern: res.redirect($REQ.body.$FIELD)
+
+  - id: walnut.javascript.jwt-none
+    languages: [javascript, typescript]
+    message: JWT signing uses the "none" algorithm.
+    severity: ERROR
+    metadata:
+      cwe: ["CWE-347: Improper Verification of Cryptographic Signature"]
+      owasp: ["A02:2021 - Cryptographic Failures"]
+    pattern-regex: '(?i)algorithm\s*:\s*["'']none["'']'
+
+  - id: walnut.javascript.debug-stack-response
+    languages: [javascript, typescript]
+    message: Stack traces are returned to clients in the error handler.
+    severity: WARNING
+    metadata:
+      cwe: ["CWE-209: Generation of Error Message Containing Sensitive Information"]
+      owasp: ["A05:2021 - Security Misconfiguration"]
+    patterns:
+      - pattern-either:
+          - pattern: res.status(...).send($ERR.stack)
+          - pattern: res.send($ERR.stack)
+          - pattern: res.json({..., stack: $ERR.stack, ...})
