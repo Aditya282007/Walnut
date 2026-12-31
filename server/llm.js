@@ -1,5 +1,6 @@
 import { config } from './config.js';
 import { safeError } from './utils.js';
+import { getCachedResponse, setCachedResponse, getCacheStats } from './llm-cache.js';
 
 export class LlmUnavailableError extends Error {
   constructor(message = 'Ollama is not available') {
@@ -152,7 +153,20 @@ export async function generateJson({
   timeoutMs = config.llm.timeoutMs,
   temperature = 0.1,
   numPredict = 1800,
+  model, // tiered model override; falls back to config.llm.model
+  keepAlive = config.llm.keepAlive,
+  fileContent, // for cache key: file content whose hash is part of the cache key
+  useCache = false, // when true, check cache before calling Ollama
 }) {
+  // Cache lookup: skip Ollama entirely when we have a cached validated response.
+  if (useCache && fileContent !== undefined) {
+    const cached = await getCachedResponse(system, prompt, fileContent);
+    if (cached) {
+      console.log(`[llm] ${label} cache hit (skipping Ollama call)`);
+      return cached;
+    }
+  }
+
   await requireLlm();
   await acquire();
   const started = Date.now();
@@ -173,9 +187,10 @@ export async function generateJson({
           headers: { 'content-type': 'application/json' },
           signal: controller.signal,
           body: JSON.stringify({
-            model: config.llm.model,
+            model: model ?? config.llm.model,
             stream: false,
             format: 'json',
+            keep_alive: keepAlive,
             messages: [
               { role: 'system', content: system },
               { role: 'user', content: attemptPrompt },
@@ -224,6 +239,12 @@ export async function generateJson({
       console.log(
         `[llm] ${label} ok in ${Math.round((Date.now() - started) / 1000)}s (attempt ${attempt + 1})`,
       );
+
+      // Store in cache if caching was requested.
+      if (useCache && fileContent !== undefined) {
+        await setCachedResponse(system, prompt, fileContent, validated.data);
+      }
+
       return validated.data;
     }
     throw new LlmValidationError(`Invalid structured output: ${lastError?.message ?? 'unknown'}`);
@@ -231,3 +252,5 @@ export async function generateJson({
     release();
   }
 }
+
+export { getCacheStats };

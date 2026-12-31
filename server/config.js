@@ -27,10 +27,21 @@ export const config = {
   llm: {
     baseUrl: (process.env.OLLAMA_BASE_URL ?? 'http://127.0.0.1:11434').replace(/\/+$/, ''),
     model: process.env.OLLAMA_MODEL ?? 'qwen2.5:7b-instruct-q4_K_M',
+    // Tiered models: small model for triage/classification, larger for verifier
+    // and auth/injection reasoning. Falls back to the default model when unset.
+    triageModel: process.env.OLLAMA_TRIAGE_MODEL ?? null,
+    reasonModel: process.env.OLLAMA_REASON_MODEL ?? null,
     timeoutMs: int('LLM_TIMEOUT_MS', 120_000),
     maxInputChars: int('LLM_MAX_INPUT_CHARS', 18_000),
     numCtx: int('LLM_NUM_CTX', 16_384),
     concurrency: Math.max(1, int('LLM_CONCURRENCY', 1)),
+    keepAlive: process.env.OLLAMA_KEEP_ALIVE ?? '5m',
+    // Prompt version: increment when prompt templates change to bust cache.
+    promptVersion: int('LLM_PROMPT_VERSION', 1),
+    cache: {
+      enabled: process.env.LLM_CACHE_ENABLED !== '0',
+      maxEntries: int('LLM_CACHE_MAX_ENTRIES', 1000),
+    },
   },
 
   limits: {

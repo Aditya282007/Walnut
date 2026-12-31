@@ -73,19 +73,27 @@ export function agentLlmAvailable(context) {
   return context.llmEnabled !== false;
 }
 
-export async function askAgentJson(context, { label, prompt, schema = AgentResponseSchema, numPredict = 1800 }) {
+export async function askAgentJson(context, { label, prompt, schema = AgentResponseSchema, numPredict = 1800, model, useCache = false }) {
   if (!agentLlmAvailable(context)) {
     context.progress({ status: 'warning', message: `${label}: LLM disabled; using deterministic checks` });
     return null;
   }
   try {
+    // Read the file content for cache key if this is a per-file finding call.
+    let fileContent;
+    if (useCache && context?.index && context?.currentFindingFile) {
+      fileContent = await context.index.read(context.currentFindingFile);
+    }
     return await generateJson({
       label,
       system: AGENT_SYSTEM,
       prompt,
       schema,
       numPredict,
+      model,
       timeoutMs: Math.min(config.llm.timeoutMs, 150_000),
+      useCache,
+      fileContent,
     });
   } catch (error) {
     context.progress({

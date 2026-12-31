@@ -241,6 +241,18 @@ What the baseline shows:
 
 Use this table as the comparison point for later stages.
 
+## Performance
+
+Stage 3 adds speed optimizations for repeated scans:
+
+- **Tiered models** — `OLLAMA_TRIAGE_MODEL` (smaller model for triage/classification) and `OLLAMA_REASON_MODEL` (larger model for verifier/auth/injection reasoning). Both fall back to `OLLAMA_MODEL` when unset.
+- **LLM response cache** — responses are cached by (file content SHA-256 + prompt version + prompt SHA-256). Re-scans of unchanged files skip the Ollama call entirely. Controlled by `LLM_CACHE_ENABLED`, `LLM_CACHE_MAX_ENTRIES`, and `LLM_PROMPT_VERSION`. Bump `LLM_PROMPT_VERSION` when prompt templates change.
+- **keep_alive** — `OLLAMA_KEEP_ALIVE` keeps models loaded between calls (default `5m`), avoiding repeated model load latency.
+- **Concurrency** — `LLM_CONCURRENCY` limits parallel LLM calls (default 1).
+- **Per-stage timings** — each pipeline stage (ingest, recon, detect, agents, verify, report) is timed and shown in the Scan view Performance panel, along with LLM cache hits/misses and the model tier in use.
+
+The Scan view Performance panel shows stage-by-stage durations, LLM cache hit/miss counts, and which model tier handled which stage. Cache persists in `data/llm-cache.json` across scans.
+
 ## Verification model
 
 The verifier is the core of the false-positive reduction:
@@ -300,6 +312,12 @@ All values are optional; see `.env.example`.
 | `LLM_MAX_INPUT_CHARS` | `18000` | Prompt budget |
 | `LLM_NUM_CTX` | `16384` | Context window |
 | `LLM_CONCURRENCY` | `1` | Parallel LLM calls |
+| `LLM_KEEP_ALIVE` | `5m` | Ollama keep_alive (models stay loaded) |
+| `LLM_CACHE_ENABLED` | `1` | Cache LLM responses by file hash + prompt version |
+| `LLM_CACHE_MAX_ENTRIES` | `1000` | Max cached LLM responses |
+| `LLM_PROMPT_VERSION` | `1` | Bump when prompt templates change to bust cache |
+| `OLLAMA_TRIAGE_MODEL` | (unset) | Smaller model for triage/classification (falls back to OLLAMA_MODEL) |
+| `OLLAMA_REASON_MODEL` | (unset) | Larger model for verifier/auth/injection reasoning (falls back to OLLAMA_MODEL) |
 | `VERIFY_MAX_LLM` | `24` | Max LLM verifier calls per scan |
 | `ENABLE_FIXER` | `0` | Enable the optional fixer agent |
 | `MAX_ZIP_BYTES` | `52428800` | Upload limit (50 MB) |

@@ -8,6 +8,7 @@
 import { finalizeFinding } from '../schema.js';
 import { redactEvidence } from '../utils.js';
 import { askAgentJson, buildFileBundle, compactRoutes, groundDrafts, untrustedBlock } from './shared.js';
+import { config } from '../config.js';
 
 export const name = 'Auth & Access Control';
 
@@ -288,6 +289,7 @@ Look for additional HIGH-SIGNAL access-control problems visible in the provided 
       label: 'auth-agent',
       prompt: `${prompt}\n\n${bundle}`,
       numPredict: 1800,
+      model: config.llm.triageModel ?? config.llm.model,
     });
     if (response) {
       const grounded = await groundDrafts(context, response, { source: 'auth-agent', index });

@@ -206,6 +206,9 @@ Decide. Return only the verifier JSON object.`;
     timeoutMs: Math.min(config.llm.timeoutMs, 100_000),
     temperature: 0.05,
     numPredict: 650,
+    model: config.llm.reasonModel ?? config.llm.model,
+    useCache: true,
+    fileContent: excerpt.content,
   });
 
   return {

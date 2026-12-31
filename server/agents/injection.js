@@ -9,6 +9,7 @@ import { finalizeFinding } from '../schema.js';
 import { isTestPath, redactEvidence } from '../utils.js';
 import { analyzeTaint, findRouteForFinding } from '../parsers/taint.js';
 import { askAgentJson, buildFileBundle, compactRoutes, groundDrafts, untrustedBlock } from './shared.js';
+import { config } from '../config.js';
 
 export const name = 'Injection & Input';
 
@@ -353,6 +354,7 @@ Only use the supplied file excerpts. Validate the deterministic findings and rep
       label: 'injection-agent',
       prompt: `${prompt}\n\n${bundle}`,
       numPredict: 2000,
+      model: config.llm.reasonModel ?? config.llm.model,
     });
     if (response) {
       const grounded = await groundDrafts(context, response, { source: 'injection-agent', index });

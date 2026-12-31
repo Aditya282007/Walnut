@@ -10,6 +10,7 @@ import * as reporter from '../agents/reporter.js';
 import * as fixer from '../agents/fixer.js';
 import { publish, registerAbort, clearAbort } from '../events.js';
 import { safeError } from '../utils.js';
+import { getCacheStats } from '../llm-cache.js';
 
 const PHASES = ['ingest', 'recon', 'detect', 'agents', 'verify', 'report'];
 
@@ -29,6 +30,9 @@ export async function runPipeline(scanId, { source, buffer }) {
   let patch = {};
   let repository = null;
   let progressWrites = [];
+  // Per-stage timing and cache metrics.
+  let stageTimings = {};
+  let stageStart = {};
 
   const progress = (event) => {
     const entry = {
@@ -68,6 +72,11 @@ export async function runPipeline(scanId, { source, buffer }) {
 
   const setStage = async (phase, status) => {
     stages = { ...stages, [phase]: status };
+    // Record timing when a stage transitions out of 'running'.
+    if (status !== 'running' && stageStart[phase]) {
+      stageTimings[phase] = Date.now() - stageStart[phase];
+      stageStart[phase] = null;
+    }
     await storage.updateScan(scanId, { stages, updatedAt: new Date().toISOString() });
   };
 
@@ -127,6 +136,7 @@ export async function runPipeline(scanId, { source, buffer }) {
 
     // ---------------- ingest ----------------
     await setStage('ingest', 'running');
+    stageStart.ingest = Date.now();
     progress({ agent: 'Ingest', status: 'started', message: source.type === 'url' ? 'Cloning repository into an isolated temp directory…' : 'Validating and extracting ZIP archive…' });
     repository = await prepareRepo({ source, buffer, signal: controller.signal, limits: config.limits });
     buffer = null;
@@ -162,6 +172,7 @@ export async function runPipeline(scanId, { source, buffer }) {
     // ---------------- recon ----------------
     currentPhase = 'recon';
     await setStage('recon', 'running');
+    stageStart.recon = Date.now();
     await recon.run(context);
     await flushProgress();
     await applyPatch();
@@ -170,6 +181,7 @@ export async function runPipeline(scanId, { source, buffer }) {
     // ---------------- detect ----------------
     currentPhase = 'detect';
     await setStage('detect', 'running');
+    stageStart.detect = Date.now();
     progress({ agent: 'Scanners', status: 'started', message: 'Running available security scanners…' });
     const detection = await runScanners(repository.dir, {
       index: repository.index,
@@ -196,6 +208,7 @@ export async function runPipeline(scanId, { source, buffer }) {
     // ---------------- agents ----------------
     currentPhase = 'agents';
     await setStage('agents', 'running');
+    stageStart.agents = Date.now();
     const candidates = await orchestrator.run(context);
     context.candidates = candidates;
     patch.stats = {
@@ -212,6 +225,7 @@ export async function runPipeline(scanId, { source, buffer }) {
     // ---------------- verify ----------------
     currentPhase = 'verify';
     await setStage('verify', 'running');
+    stageStart.verify = Date.now();
     const verification = await verifier.run(context);
     context.allFindings = verification.findings;
     context.confirmed = verification.confirmed;
@@ -233,6 +247,7 @@ export async function runPipeline(scanId, { source, buffer }) {
     // ---------------- report ----------------
     currentPhase = 'report';
     await setStage('report', 'running');
+    stageStart.report = Date.now();
     // The reporter needs the fully patched scan record (source, stats, scanners, LLM).
     context.scan = (await storage.getScan(scanId)) ?? context.scan;
     if (config.enableFixer) {
@@ -258,6 +273,8 @@ export async function runPipeline(scanId, { source, buffer }) {
       status: 'completed',
       stages: { ...stages, report: 'done' },
       finishedAt: new Date().toISOString(),
+      stageTimings,
+      cacheStats: await getCacheStats(),
     });
     publish(scanId, 'complete', {
       scan: {

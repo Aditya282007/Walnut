@@ -71,6 +71,69 @@ function InstallHint({ name }) {
   );
 }
 
+function formatMs(ms) {
+  if (!Number.isFinite(ms)) return '—';
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+function StageTimingRow({ phase, seconds }) {
+  return (
+    <div className="meta-row">
+      <dt>{phase}</dt>
+      <dd>{seconds != null ? formatMs(seconds * 1000) : '—'}</dd>
+    </div>
+  );
+}
+
+function PerformancePanel({ scan }) {
+  const timings = scan.stageTimings ?? {};
+  const cache = scan.cacheStats ?? {};
+  const llm = scan.llm ?? {};
+  const hasTimings = Object.keys(timings).length > 0;
+  const totalSeconds =
+    Object.values(timings).filter((v) => Number.isFinite(v)).reduce((a, b) => a + b, 0) / 1000;
+
+  return (
+    <section className="panel perf-panel" aria-label="Performance">
+      <div className="panel-head">
+        <div>
+          <h2>Performance</h2>
+          <p>Stage timings and LLM cache for this audit.</p>
+        </div>
+      </div>
+      <dl>
+        {hasTimings ? (
+          <>
+            <StageTimingRow phase="Ingest" seconds={timings.ingest} />
+            <StageTimingRow phase="Recon" seconds={timings.recon} />
+            <StageTimingRow phase="Detect" seconds={timings.detect} />
+            <StageTimingRow phase="Agents" seconds={timings.agents} />
+            <StageTimingRow phase="Verify" seconds={timings.verify} />
+            <StageTimingRow phase="Report" seconds={timings.report} />
+            <MetaRow label="Total" value={`${totalSeconds.toFixed(1)}s`} />
+          </>
+        ) : (
+          <MetaRow label="Stage timings" value="not recorded" />
+        )}
+        <MetaRow
+          label="LLM cache hits"
+          value={cache.enabled !== false ? `${cache.hits ?? 0} hits · ${cache.misses ?? 0} misses` : 'disabled'}
+        />
+        <MetaRow
+          label="LLM models"
+          value={
+            llm.triageModel || llm.reasonModel
+              ? `triage: ${llm.triageModel ?? llm.model}, reason: ${llm.reasonModel ?? llm.model}`
+              : llm.model ?? '—'
+          }
+        />
+        <MetaRow label="Cache entries" value={cache.enabled !== false ? `${cache.entries ?? 0}` : '—'} />
+      </dl>
+    </section>
+  );
+}
+
 function OverviewPanel({ scan }) {
   const summary = scan.attackSurfaceSummary ?? {};
   const stack = scan.stack ?? {};
@@ -172,6 +235,7 @@ function OverviewPanel({ scan }) {
             full-history clone and respects the same repo size limit.
           </p>
         </section>
+        <PerformancePanel scan={scan} />
       </div>
     </div>
   );
