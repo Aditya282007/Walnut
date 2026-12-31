@@ -1,3 +1,10 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
 import { config } from '../config.js';
 import { llmStatus } from '../llm.js';
 import { storage } from '../storage.js';
@@ -11,6 +18,7 @@ import * as fixer from '../agents/fixer.js';
 import { publish, registerAbort, clearAbort } from '../events.js';
 import { safeError } from '../utils.js';
 import { getCacheStats } from '../llm-cache.js';
+import { applyFixesToTemp } from '../agents/fixer.js';
 
 const PHASES = ['ingest', 'recon', 'detect', 'agents', 'verify', 'report'];
 
@@ -19,7 +27,43 @@ const PHASES = ['ingest', 'recon', 'detect', 'agents', 'verify', 'report'];
  * ingest -> recon -> detect -> agents -> verify -> report
  * Repository code is only ever read, never installed or executed.
  */
-export async function runPipeline(scanId, { source, buffer }) {
+
+/**
+ * Apply validated fix diffs in place to the scanned repo so subsequent
+ * pipeline stages (recon, detect, agents, verify) analyze the fixed code.
+ * Uses `git apply`; diffs that fail to apply are skipped. The original
+ * upload is never modified (this runs on the isolated temp clone/extract).
+ */
+async function applyFixes(repoDir, fixes) {
+  if (!fixes || fixes.length === 0) return 0;
+  const execFileAsync = promisify(execFile);
+  let applied = 0;
+
+  const hasGit = (await fs.stat(path.join(repoDir, '.git')).catch(() => null))?.isDirectory();
+  if (!hasGit) {
+    await execFileAsync('git', ['init'], { cwd: repoDir });
+    await execFileAsync('git', ['config', 'user.email', 'walnut@local'], { cwd: repoDir });
+    await execFileAsync('git', ['config', 'user.name', 'Walnut'], { cwd: repoDir });
+    await execFileAsync('git', ['add', '-A'], { cwd: repoDir });
+    await execFileAsync('git', ['commit', '-q', '-m', 'pre-fix'], { cwd: repoDir });
+  }
+
+  for (const { filePath, diff } of fixes) {
+    const diffFile = path.join(os.tmpdir(), `walnut-fix-${crypto.randomBytes(4).toString('hex')}.diff`);
+    await fs.writeFile(diffFile, diff, 'utf8');
+    try {
+      await execFileAsync('git', ['apply', '--', diffFile], { cwd: repoDir });
+      applied += 1;
+    } catch {
+      // Skip diffs that no longer apply.
+    } finally {
+      await fs.rm(diffFile, { force: true }).catch(() => {});
+    }
+  }
+  return applied;
+}
+
+export async function runPipeline(scanId, { source, buffer, fixDiffs = [] }) {
   const initial = await storage.getScan(scanId);
   if (!initial) throw new Error('Scan not found');
 
@@ -168,6 +212,18 @@ export async function runPipeline(scanId, { source, buffer }) {
     await setStage('ingest', 'done');
     await flushProgress();
     await applyPatch();
+
+    // Apply validated fix diffs to the isolated repo copy before detection,
+    // so the fix-and-rescan analyzes the patched code. The original upload
+    // is never modified.
+    if (fixDiffs.length > 0) {
+      const applied = await applyFixes(repository.dir, fixDiffs);
+      context.progress({
+        agent: 'Fixer',
+        status: 'progress',
+        message: `Applied ${applied}/${fixDiffs.length} fix patch(es) to isolated copy`,
+      });
+    }
 
     // ---------------- recon ----------------
     currentPhase = 'recon';

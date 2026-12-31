@@ -70,5 +70,8 @@ export const config = {
   version: '0.1.0',
 };
 
+// Directory for storing fix buffers and patch bundles (under data dir).
+export const FIX_DIR = path.resolve(ROOT_DIR, process.env.FIX_DIR ?? path.join('data', 'fix-buffers'));
+
 export const isLoopback = (host) =>
   ['127.0.0.1', 'localhost', '::1'].includes((host ?? '').toLowerCase());

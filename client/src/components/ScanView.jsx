@@ -264,6 +264,28 @@ export default function ScanView({ scanId, onBack }) {
   const confirmedCount = findings.filter((finding) => finding.status === 'confirmed').length;
   const rejectedCount = findings.filter((finding) => finding.status === 'rejected').length;
   const risky = scan?.riskScore !== null && scan?.riskScore !== undefined;
+  const [fixRescanning, setFixRescanning] = useState(false);
+  const [fixRescanId, setFixRescanId] = useState(null);
+  const [fixRescanError, setFixRescanError] = useState(null);
+
+  const hasFixes = findings.some(
+    (finding) => finding.status === 'confirmed' && Boolean(finding.fixValid && finding.fixDiff),
+  );
+
+  const applyFixesAndRescan = async () => {
+    if (fixRescanning) return;
+    setFixRescanning(true);
+    setFixRescanError(null);
+    try {
+      const response = await api(`/api/scans/${scanId}/fix-and-rescan`, { method: 'POST' });
+      setFixRescanId(response.id);
+      await refresh();
+    } catch (requestError) {
+      setFixRescanError(requestError.message);
+    } finally {
+      setFixRescanning(false);
+    }
+  };
 
   const cancel = async () => {
     if (cancelling) return;
@@ -391,6 +413,33 @@ export default function ScanView({ scanId, onBack }) {
               <a className="btn btn-primary btn-sm" href={`/api/scans/${scanId}/report.md`} download>
                 Download report
               </a>
+            ) : null}
+            {!running && hasFixes ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={applyFixesAndRescan}
+                  disabled={fixRescanning}
+                >
+                  {fixRescanning ? 'Rescanning…' : 'Apply fixes & re-scan'}
+                </button>
+                <a
+                  className="btn btn-secondary btn-sm"
+                  href={`/api/scans/${scanId}/patch-bundle`}
+                  download
+                >
+                  Download patch bundle
+                </a>
+              </>
+            ) : null}
+            {fixRescanId && (
+              <a className="btn btn-success btn-sm" href={`/scan/${fixRescanId}`}>
+                View fixed scan
+              </a>
+            )}
+            {fixRescanError ? (
+              <span className="inline-error" style={{ marginLeft: 8 }}>{fixRescanError}</span>
             ) : null}
           </div>
         </div>

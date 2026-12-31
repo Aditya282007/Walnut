@@ -1,4 +1,5 @@
 import express from 'express';
+import fs from 'node:fs/promises';
 import multer from 'multer';
 import path from 'node:path';
 import { z } from 'zod';
@@ -12,6 +13,7 @@ import {
 } from '../schema.js';
 import { llmStatus } from '../llm.js';
 import { enqueueScan, cancelScan, queueState } from '../jobs/queue.js';
+import { runPipeline } from '../jobs/pipeline.js';
 import { subscribe } from '../events.js';
 import { safeError } from '../utils.js';
 
@@ -83,6 +85,16 @@ scansRouter.post('/scans/upload', (req, res, next) => {
       });
       enqueueScan({ scanId: scan.id, source: scan.source, buffer: req.file.buffer });
       req.file.buffer = null;
+
+      // Persist the zip buffer so fix-and-rescan can re-extract it without
+      // re-uploading. Stored under data/fix-buffers/<scanId>.zip.
+      try {
+        await fs.mkdir(config.FIX_DIR, { recursive: true });
+        await fs.writeFile(path.join(config.FIX_DIR, `${scan.id}.zip`), req.file.buffer);
+      } catch (error) {
+        console.warn(`[scans] could not persist zip buffer for ${scan.id}: ${safeError(error)}`);
+      }
+
       res.status(202).json({ id: scan.id, status: 'queued', eventsUrl: `/api/scans/${scan.id}/events` });
     } catch (error) {
       next(error);
@@ -182,6 +194,92 @@ scansRouter.post('/scans/:id/cancel', validateScanId, async (req, res, next) => 
     const cancelled = await cancelScan(req.scanId);
     if (!cancelled) return res.status(409).json({ error: 'Scan is not running or queued' });
     res.status(202).json({ cancelled: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// audit-ignore: local-only control API; applies fixes to an isolated copy and
+// re-runs the audit to verify each fix resolves its finding.
+scansRouter.post('/scans/:id/fix-and-rescan', validateScanId, async (req, res, next) => {
+  try {
+    const scan = await storage.getScan(req.scanId);
+    if (!scan) return res.status(404).json({ error: 'Scan not found' });
+    if (scan.status !== 'completed') {
+      return res.status(400).json({ error: 'Scan must be completed before applying fixes' });
+    }
+
+    const findings = await storage.getFindings(req.scanId);
+    const validFixes = findings
+      .filter((finding) => finding.status === 'confirmed' && finding.fixValid && finding.fixDiff)
+      .map((finding) => ({ filePath: finding.file, diff: finding.fixDiff }));
+
+    if (validFixes.length === 0) {
+      return res.status(400).json({ error: 'No validated fix patches available for this scan' });
+    }
+
+    // Re-obtain the source for re-scan. URL scans are re-cloned; ZIP scans are
+    // re-extracted from the persisted buffer.
+    let buffer;
+    if (scan.source.type === 'zip') {
+      const bufferPath = path.join(config.FIX_DIR, `${scan.id}.zip`);
+      try {
+        buffer = await fs.readFile(bufferPath);
+      } catch {
+        return res.status(400).json({ error: 'ZIP buffer no longer available; re-upload the archive to re-scan' });
+      }
+    }
+
+    const fixScan = await storage.createScan({
+      source: { ...scan.source, name: `(fix-rescan of ${scan.source.name ?? scan.id})` },
+      llm: scan.llm,
+    });
+    enqueueScan({ scanId: fixScan.id, source: fixScan.source, buffer, fixDiffs: validFixes });
+
+    res.status(202).json({
+      id: fixScan.id,
+      status: 'queued',
+      originalScanId: scan.id,
+      fixes: validFixes.length,
+      eventsUrl: `/api/scans/${fixScan.id}/events`,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// audit-ignore: local-only control API; returns a downloadable patch bundle
+// containing all validated fix diffs for a completed scan.
+scansRouter.get('/scans/:id/patch-bundle', validateScanId, async (req, res, next) => {
+  try {
+    const scan = await storage.getScan(req.scanId);
+    if (!scan) return res.status(404).json({ error: 'Scan not found' });
+    if (scan.status !== 'completed') {
+      return res.status(400).json({ error: 'Scan must be completed before downloading a patch bundle' });
+    }
+
+    const findings = await storage.getFindings(req.scanId);
+    const validFixes = findings.filter(
+      (finding) => finding.status === 'confirmed' && finding.fixValid && finding.fixDiff,
+    );
+
+    if (validFixes.length === 0) {
+      return res.status(400).json({ error: 'No validated fix patches available for this scan' });
+    }
+
+    let patch = `# Walnut patch bundle — scan ${scan.id}\n# Generated ${new Date().toISOString()}\n# Apply with: git apply patch-bundle.patch\n\n`;
+    for (const finding of validFixes) {
+      patch += `# Finding: ${finding.title ?? finding.cwe ?? finding.id}\n`;
+      patch += `# File: ${finding.file}:${finding.lineStart}\n`;
+      patch += `# CWE: ${finding.cwe ?? '—'} | Severity: ${finding.severity}\n`;
+      patch += `# ${finding.fixExplanation ?? ''}\n`;
+      patch += `${finding.fixDiff}\n\n`;
+    }
+
+    res.setHeader('Content-Type', 'text/x-patch; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="walnut-patch-bundle-${scan.id}.patch"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(patch);
   } catch (error) {
     next(error);
   }
