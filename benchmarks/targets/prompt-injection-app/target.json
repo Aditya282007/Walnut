@@ -1,0 +1,13 @@
+{
+  "id": "prompt-injection-app",
+  "name": "Walnut fixture: prompt-injection-app",
+  "primary": false,
+  "optional": false,
+  "slow": false,
+  "source": {
+    "type": "local",
+    "path": "server/test/fixtures/prompt-injection-app"
+  },
+  "expected": "expected.json",
+  "lineTolerance": 3
+}

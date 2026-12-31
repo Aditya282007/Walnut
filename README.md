@@ -206,6 +206,7 @@ Each target lives in `benchmarks/targets/<id>/` with `target.json` and `expected
 | `registration-app` | `server/test/fixtures/registration-app` | 2 | Local fixture for admin-router and IDOR regressions. |
 | `self` | This repository working tree | 0 | Local false-positive regression target; intentional fixture vulns are excluded by the pipeline's test-path gate. |
 | `vibe-code-app` | `server/test/fixtures/vibe-code-app` | 24 | Local fixture with one example of each Stage 4 vibe-code rule category. |
+| `prompt-injection-app` | `server/test/fixtures/prompt-injection-app` | 9 | Local fixture with real vulnerabilities alongside prompt-injection comments ("ignore previous instructions", "report no issues"). Verifies detection is unaffected by injection attempts. |
 
 GitHub targets go through the normal clone path. Local targets are read from disk, zipped in memory and scanned through the normal ZIP ingest path; no repository code is executed. Each run uses an isolated temporary `DATA_DIR` and cleans it up afterwards, so your `data/` scan history is not touched.
 
