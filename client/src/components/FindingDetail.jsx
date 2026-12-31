@@ -107,6 +107,13 @@ export default function FindingDetail({ finding, onClose }) {
         </div>
       ) : null}
 
+      {finding.verification?.trace && (
+        <div className="expanded-section">
+          <h4>Verification trace</h4>
+          <TraceFlow trace={finding.verification.trace} />
+        </div>
+      ) : null}
+
       {finding.fix ? (
         <div className="expanded-section">
           <h4>Recommended fix</h4>
@@ -122,5 +129,52 @@ export default function FindingDetail({ finding, onClose }) {
         Close
       </button>
     </section>
+  );
+}
+
+function TraceStep({ step, isLast, isFirst }) {
+  return (
+    <div className="trace-step">
+      <div className="trace-dot" aria-hidden="true" />
+      <div className="trace-line" aria-hidden="true" />
+      <div className="trace-content">
+        <div className="trace-kind">{step.kind}</div>
+        <div className="trace-location">
+          <span>{step.file}</span>
+          <span>:{step.line}</span>
+        </div>
+        {step.expression && (
+          <div className="trace-expression">{step.expression}</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TraceFlow({ trace }) {
+  const { source, steps, sink } = trace ?? {};
+  const allSteps = [];
+  if (source) allSteps.push({ ...source, role: 'source' });
+  for (const step of steps) allSteps.push({ ...step, role: 'step' });
+  if (sink) allSteps.push({ ...sink, role: 'sink' });
+
+  if (allSteps.length === 0) {
+    return (
+      <div className="trace-empty">
+        <p className="muted">No source-to-sink trace was recorded for this finding.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="trace-flow">
+      {allSteps.map((step, index) => {
+        const isFirst = index === 0;
+        const isLast = index === allSteps.length - 1;
+        return (
+          <TraceStep key={`${step.file}:${step.line}`} step={step} isFirst={isFirst} isLast={isLast} />
+        );
+      })}
+    </div>
   );
 }

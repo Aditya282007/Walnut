@@ -258,3 +258,102 @@ test('verifier progress reports final confirmed/rejected counts', async () => {
   const done = context.progressEvents.find((event) => event.status === 'done');
   assert.match(done.message, /1 confirmed, 1 rejected/);
 });
+
+test('verifier produces a structured trace for confirmed SQL injection', async () => {
+  const context = await buildContext([
+    draft({
+      cwe: 'CWE-89',
+      owasp: 'A03:2021',
+      severity: 'high',
+      file: 'controllers/users.js',
+      lineStart: 29,
+      lineEnd: 31,
+      title: 'SQL injection in user search',
+    }),
+  ]);
+  const result = await runVerifier(context);
+  assert.equal(result.confirmed.length, 1);
+  const finding = result.findings[0];
+  assert.ok(finding.verification.trace, 'verification should include a trace');
+  const { trace } = finding.verification;
+  // Trace should have steps or at least a source/sink
+  assert.ok(
+    trace.steps.length > 0 || trace.source || trace.sink,
+    'trace should have steps, source, or sink',
+  );
+  // Every step should have file and line
+  for (const step of trace.steps) {
+    assert.ok(step.file, 'step should have a file');
+    assert.ok(Number.isInteger(step.line) && step.line > 0, 'step should have a positive line number');
+  }
+  if (trace.source) {
+    assert.ok(trace.source.file, 'source should have a file');
+    assert.ok(Number.isInteger(trace.source.line) && trace.source.line > 0, 'source should have a positive line');
+  }
+  if (trace.sink) {
+    assert.ok(trace.sink.file, 'sink should have a file');
+    assert.ok(Number.isInteger(trace.sink.line) && trace.sink.line > 0, 'sink should have a positive line');
+  }
+});
+
+test('verifier produces a structured trace for confirmed missing-auth', async () => {
+  const context = await buildContext([
+    draft({
+      cwe: 'CWE-306',
+      severity: 'critical',
+      file: 'routes/admin.js',
+      lineStart: 6,
+      lineEnd: 9,
+      title: 'Admin endpoint without authentication: GET /api/admin/users',
+    }),
+  ]);
+  const result = await runVerifier(context);
+  assert.equal(result.confirmed.length, 1);
+  const finding = result.findings[0];
+  assert.ok(finding.verification.trace, 'verification should include a trace');
+  const { trace } = finding.verification;
+  // For auth findings, the trace should reference the route
+  assert.ok(
+    trace.steps.length > 0 || trace.source || trace.sink,
+    'trace should have steps, source, or sink',
+  );
+});
+
+test('verifier produces a structured trace for rejected findings', async () => {
+  const context = await buildContext([
+    draft({
+      cwe: 'CWE-306',
+      file: 'routes/users.js',
+      lineStart: 13,
+      lineEnd: 13,
+      title: 'Sensitive route without authentication: GET /api/users/:id',
+    }),
+  ]);
+  const result = await runVerifier(context);
+  assert.equal(result.rejected.length, 1);
+  const finding = result.rejected[0];
+  assert.ok(finding.verification.trace, 'rejected findings should also include a trace');
+  const { trace } = finding.verification;
+  assert.ok(
+    trace.steps.length > 0 || trace.source || trace.sink,
+    'trace should have steps, source, or sink',
+  );
+});
+
+test('verifier trace steps are sorted by line number', async () => {
+  const context = await buildContext([
+    draft({
+      cwe: 'CWE-89',
+      file: 'controllers/users.js',
+      lineStart: 29,
+      lineEnd: 31,
+      title: 'SQL injection in user search',
+    }),
+  ]);
+  const result = await runVerifier(context);
+  const finding = result.findings[0];
+  const lines = finding.verification.trace.steps.map((step) => step.line);
+  for (let i = 1; i < lines.length; i += 1) {
+    assert.ok(lines[i] >= lines[i - 1], `trace steps should be sorted by line: ${lines[i]} >= ${lines[i - 1]}`);
+  }
+});

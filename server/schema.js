@@ -18,6 +18,38 @@ export const VerificationSchema = z
     confidence: z.number().min(0).max(1),
     by: z.enum(['llm', 'heuristic', 'scanner', 'deterministic']).default('heuristic'),
     taint: z.string().max(2000).optional(),
+    trace: z
+      .object({
+        source: z
+          .object({
+            file: z.string().min(1),
+            line: z.number().int().nonnegative(),
+            expression: z.string().max(500).default(''),
+            kind: z.string().max(80).default(''),
+          })
+          .nullable()
+          .optional(),
+        steps: z
+          .array(
+            z.object({
+              file: z.string().min(1),
+              line: z.number().int().nonnegative(),
+              expression: z.string().max(500).default(''),
+              kind: z.string().max(80).default(''),
+            }),
+          )
+          .default([]),
+        sink: z
+          .object({
+            file: z.string().min(1),
+            line: z.number().int().nonnegative(),
+            expression: z.string().max(500).default(''),
+            kind: z.string().max(80).default(''),
+          })
+          .nullable()
+          .optional(),
+      })
+      .optional(),
   })
   .strict();
 

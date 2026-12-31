@@ -16,7 +16,7 @@ ingest -> recon -> detect (scanners) -> agents -> verify -> report
 | **Recon** | Babel AST parsing of Express apps, routers, mounts, middleware chains, auth coverage, handlers and request-input sources. Also fingerprints the stack and dependencies. |
 | **Detect** | Optional Semgrep, Gitleaks and osv-scanner runs via `execFile` argument arrays. Semgrep runs both bundled rules and the Walnut vibe-code rule pack (`server/scanners/rules/vibe-code.yml`) covering frontend secrets, client-side auth, weak JWT, Supabase/Firebase misconfigs, eval/exec with user input, insecure cookies, mass assignment, open admin routes and more. Missing tools are marked `unavailable`; the audit continues with deterministic checks. Gitleaks scans the working tree by default; set `GITLEAKS_GIT_HISTORY=1` to also scan full git history via a separate full-history clone. |
 | **Agents** | Recon, Secrets & Config, Auth & Access Control, Injection & Input, Dependency, and an Orchestrator that dedupes candidates. Each agent owns its module and returns the shared `Finding` shape. Deterministic AST checks cover frontend secrets (VITE_/NEXT_PUBLIC_), client-side-only auth decisions, hardcoded credentials, insecure cookies, JWT misconfigurations and more. |
-| **Verify** | Every candidate is re-read from disk. Deterministic gates, AST route context and source-to-sink taint tracing confirm or reject it. Ambiguous cases go to an LLM verifier, then rejected findings are removed from the report. |
+| **Verify** | Every candidate is re-read from disk. Deterministic gates, AST route context and source-to-sink taint tracing confirm or reject it. Each verdict carries a structured trace (source → steps → sink with file:line) plus a reason and confidence score. Ambiguous cases go to an LLM verifier, then rejected findings are removed from the report. |
 | **Report** | Markdown with executive summary, risk score/grade, severity-sorted findings, evidence, OWASP mapping, remediation plan and scanner coverage. Downloadable as `.md` from the UI. |
 
 Agents never trust LLM output: every response is parsed with Zod, paths are checked against the repository index, invented evidence is replaced with the real code at the claimed location, and secrets are redacted before persistence.
@@ -273,6 +273,19 @@ Stage 3 adds speed optimizations for repeated scans:
 - **Per-stage timings** — each pipeline stage (ingest, recon, detect, agents, verify, report) is timed and shown in the Scan view Performance panel, along with LLM cache hits/misses and the model tier in use.
 
 The Scan view Performance panel shows stage-by-stage durations, LLM cache hit/miss counts, and which model tier handled which stage. Cache persists in `data/llm-cache.json` across scans.
+
+## Explainable verification
+
+Stage 5 makes every verifier decision explainable. Each finding carries a structured verification trace in addition to the pass/fail verdict:
+
+- **Source** — where untrusted input enters (file:line, e.g. `req.body` at `controllers/users.js:29`)
+- **Steps** — intermediate assignments and sanitizer calls between source and sink (file:line each)
+- **Sink** — the dangerous API that consumes the input (file:line, e.g. `db.query()` at `controllers/users.js:29`)
+- **Reason** — a short evidence-based explanation for confirm or reject
+- **Confidence** — a 0.0–1.0 confidence score from the verifier
+- **Checker** — whether the verdict came from a deterministic gate, heuristic, or LLM
+
+In the UI, expand any finding in the Findings tab to see the trace as a source → steps → sink flow with file:line for each step. Rejected findings remain visible under the "Rejected" filter with their rejection reason, so nothing is silently dropped.
 
 ## Verification model
 

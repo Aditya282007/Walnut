@@ -45,6 +45,102 @@ function findingLines(finding) {
     : finding.file;
 }
 
+/**
+ * Build a structured verification trace from taint analysis data.
+ * Each step carries file:line so the UI can render a source -> steps -> sink flow.
+ */
+function buildTrace(finding, taint, route) {
+  const findingFile = finding.file;
+  const { sources, sinks, sanitizers, sink, closestSource, sourceToSink } = taint;
+  const steps = [];
+
+  // Source step: where untrusted input enters
+  if (closestSource) {
+    steps.push({
+      file: findingFile,
+      line: closestSource.line,
+      expression: closestSource.expression || '',
+      kind: closestSource.kind || 'source',
+    });
+  }
+
+  // Sanitizer steps between source and sink
+  if (closestSource && sink) {
+    for (const sanitizer of (sanitizers ?? [])) {
+      if (
+        sanitizer.line >= closestSource.line &&
+        sanitizer.line <= sink.line
+      ) {
+        steps.push({
+          file: findingFile,
+          line: sanitizer.line,
+          expression: sanitizer.expression || '',
+          kind: `sanitizer:${sanitizer.name}`,
+        });
+      }
+    }
+    // Sort steps by line number
+    steps.sort((a, b) => a.line - b.line);
+  }
+
+  // Sink step: where untrusted input reaches a dangerous API
+  if (sink) {
+    // Avoid duplicating the source as a sink if they happen to be the same line
+    const alreadyHasSink = steps.some((step) => step.line === sink.line && step.kind.startsWith('sanitizer'));
+    if (!alreadyHasSink || steps.length === 0) {
+      steps.push({
+        file: findingFile,
+        line: sink.line,
+        expression: sink.expression || '',
+        kind: sink.kind || 'sink',
+      });
+    }
+  }
+
+  // For non-taint findings (auth, config, dependency), synthesize a trace from route info
+  if (steps.length === 0) {
+    if (route && route.file && route.lineStart) {
+      steps.push({
+        file: route.file,
+        line: route.lineStart,
+        expression: `${route.method} ${route.fullPath}`,
+        kind: route.auth ? 'auth-route' : 'unauthed-route',
+      });
+    } else if (finding.lineStart) {
+      steps.push({
+        file: findingFile,
+        line: finding.lineStart,
+        expression: finding.evidence?.slice(0, 200) || 'finding location',
+        kind: 'finding',
+      });
+    }
+  }
+
+  return {
+    source: closestSource
+      ? {
+          file: findingFile,
+          line: closestSource.line,
+          expression: closestSource.expression || '',
+          kind: closestSource.kind || 'source',
+        }
+      : steps.length > 0
+        ? steps[0]
+        : null,
+    steps,
+    sink: sink
+      ? {
+          file: findingFile,
+          line: sink.line,
+          expression: sink.expression || '',
+          kind: sink.kind || 'sink',
+        }
+      : steps.length > 1
+        ? steps[steps.length - 1]
+        : null,
+  };
+}
+
 function strongDeterministic(finding, route, taint) {
   if (finding.source === 'osv-scanner') return 'confirmed';
   if (finding.source === 'dependency-agent') return 'confirmed';
@@ -219,6 +315,7 @@ Decide. Return only the verifier JSON object.`;
     cwe: raw.cwe,
     severity: raw.severity,
     by: 'llm',
+    trace: buildTrace(finding, taint, route),
   };
 }
 
@@ -255,7 +352,13 @@ export async function run(context) {
       findings.push({
         ...finding,
         status: gate.status,
-        verification: { reason: gate.reason, confidence: gate.confidence, by: 'deterministic', taint: taint.trace },
+        verification: {
+          reason: gate.reason,
+          confidence: gate.confidence,
+          by: 'deterministic',
+          taint: taint.trace,
+          trace: buildTrace(finding, taint, route),
+        },
       });
       continue;
     }
@@ -304,6 +407,7 @@ export async function run(context) {
         confidence: Math.round(verdict.confidence * 100) / 100,
         by: verdict.by ?? 'heuristic',
         taint: taint.trace,
+        trace: buildTrace(finding, taint, route),
       },
     });
 
