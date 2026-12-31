@@ -39,7 +39,7 @@ export const config = {
     maxZipFiles: int('MAX_ZIP_FILES', 5000),
     maxRepoFiles: int('MAX_REPO_FILES', 4000),
     maxFileBytes: int('MAX_FILE_BYTES', 512 * 1024),
-    maxScanBytes: int('MAX_SCAN_BYTES', 64 * 1024 * 1024),
+    maxScanBytes: int('MAX_SCAN_BYTES', 1024 * 1024 * 1024),
     maxCandidates: int('MAX_CANDIDATES', 150),
     verifyMaxLlm: int('VERIFY_MAX_LLM', 24),
   },

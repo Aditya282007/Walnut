@@ -305,6 +305,7 @@ All values are optional; see `.env.example`.
 | `MAX_ZIP_BYTES` | `52428800` | Upload limit (50 MB) |
 | `MAX_UNCOMPRESSED_BYTES` | `209715200` | ZIP expansion limit (200 MB) |
 | `MAX_ZIP_FILES` | `5000` | ZIP entry limit |
+| `MAX_SCAN_BYTES` | `1073741824` | Max scanned repo size after clone (1 GB guardrail; set via env) |
 | `MAX_REPO_FILES` | `4000` | Files indexed per scan |
 | `MAX_FILE_BYTES` | `524288` | Per-file read limit |
 | `MAX_CANDIDATES` | `150` | Candidate cap before verification |
