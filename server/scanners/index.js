@@ -2,6 +2,7 @@ import { runSemgrep } from './semgrep.js';
 import { runGitleaks } from './gitleaks.js';
 import { runOsv } from './osv.js';
 import { probeTool } from './exec.js';
+import { config } from '../config.js';
 
 export async function scannerHealth({ force = false } = {}) {
   const [semgrep, gitleaks, osv] = await Promise.all([

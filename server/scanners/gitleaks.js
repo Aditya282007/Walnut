@@ -88,9 +88,12 @@ async function runGitleaksOnDir(gitleaksArgs, repoRoot, index, reportPath, label
     findings,
     label,
     durationMs: result.durationMs,
-    error: result.ok || findings.length > 0 ? null : error ?? safeError(result.error),
+    // gitleaks exits 0 with --exit-code 0 even when it finds leaks; treat a
+    // successfully parsed report as success regardless of exit code. Only
+    // report an error when the scanner genuinely failed to produce a report.
+    error: parsed.length > 0 || result.ok ? null : error ?? safeError(result.error),
     rawCount: parsed.length,
-    ok: result.ok,
+    ok: parsed.length > 0 || result.ok,
   };
 }
 
